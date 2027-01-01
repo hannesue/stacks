@@ -372,3 +372,26 @@ button:active,.tile:active,.pill:active,.btn:active{transform:scale(.97)}
 .toast{transition:.35s var(--ease)}
 .triage button{transition:background-color .2s}.triage button:hover{background:color-mix(in srgb,var(--hi) 15%,var(--panel2))}
 .toast button{color:#ffb74d}
+
+/* ───── purple accent on the Firebase-style surfaces, lighter type ───── */
+:root{--hi:#635bff;--flame:linear-gradient(135deg,#8b7cff 0%,#635bff 50%,#8a49db 100%);--easy:#9d95ff;--medium:#635bff;--big:#8a49db}
+:root.dark{--hi:#8b84ff}
+.mark i:nth-child(1){background:linear-gradient(135deg,#a99fff,#8b7cff)}
+.mark i:nth-child(2){background:linear-gradient(135deg,#7a70ff,#635bff)}
+.mark i:nth-child(3){background:linear-gradient(135deg,#8a49db,#5b2fb0)}
+.fab{box-shadow:0 10px 26px #635bff59;width:64px;height:64px;font-size:34px;margin-top:-18px}
+.pill.flame{box-shadow:0 8px 20px #635bff40}
+.sec-head .act,.linkish,.chip.link,.line .lnk,.bchip.add,.col.add-col,.delta.up{color:#5048e5}
+:root.dark .sec-head .act,:root.dark .linkish,:root.dark .line .lnk,:root.dark .bchip.add,:root.dark .col.add-col,:root.dark .delta.up{color:var(--hi)}
+.toast button{color:#b3adff}
+html,body{font-weight:400}
+.top h1{font-weight:650}.ovbig{font-weight:650}.tile .n{font-weight:650}.next h2{font-weight:600}.board-name{font-weight:650}
+.card-title{font-weight:500}.sec-title{font-weight:600}.hero-big,.imp-t{font-weight:600}.navi{font-weight:500}.brand b{font-weight:650}
+.tab{font-weight:550}.btn{font-weight:600}.pill{font-weight:550}.bchip{font-weight:550}.chip{font-weight:550}
+/* big add button */
+.addbox{display:flex;gap:6px;margin:0 2px 14px}
+.bigadd{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;height:52px;border-radius:14px;background:var(--flame);color:#fff;font-size:16px;font-weight:600;box-shadow:0 10px 24px #635bff45}
+.bigadd span{font-size:22px;font-weight:400;line-height:1}
+.bigadd:hover{filter:brightness(1.06);box-shadow:0 12px 28px #635bff60}
+.detadd{flex:none;width:52px;height:52px;border-radius:14px;background:var(--panel);box-shadow:var(--shadow);display:grid;place-items:center;color:var(--ink)}
+.detadd:hover{color:var(--hi)}

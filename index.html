@@ -14,7 +14,7 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300..700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -40,6 +40,7 @@
 <div id="app" class="app" hidden>
   <aside class="side" aria-label="Navigation">
     <div class="brand"><span class="mark"><i></i><i></i><i></i></span><b>Stacks</b></div>
+    <div class="addbox"><button class="bigadd" id="bigAdd"><span>＋</span> Add task</button><button class="detadd" id="detailAdd" title="Add with all details"><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h9"/></svg></button></div>
     <nav id="sideNav"></nav>
     <div class="side-foot"><button class="side-link" id="settingsBtn2">Settings</button><span class="sync"><i id="syncDot2"></i><span id="syncTxt">Connecting…</span></span></div>
   </aside>
@@ -72,7 +73,7 @@
   <div class="sheet-body"><input id="qa" class="qa" placeholder="What needs doing?" autocomplete="off" enterkeyhint="done">
     <div class="preview" id="qaPreview"></div>
     <p class="hint">Type naturally: <code>tomorrow</code> <code>fri</code> <code>24/9</code> <code>in 3 days</code> · <code>!high</code> · <code>#board</code> · <code>10m</code> <code>1h</code> <code>3h</code></p></div>
-  <div class="sheet-foot"><button type="button" class="btn" id="qaMore">Details…</button><button class="btn primary" id="qaAdd" disabled>Add task</button></div>
+  <div class="sheet-foot"><button type="button" class="btn" id="qaMore">More details</button><button class="btn primary" id="qaAdd" disabled>Add</button></div>
 </form></dialog>
 
 <!-- task -->

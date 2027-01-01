@@ -345,7 +345,7 @@ function renderNav(){
   $('#sideNav').replaceChildren(...NAV.map(([k,l])=>E('button',{class:'navi'+(UI.view===k&&!UI.query?' on':''),onclick:()=>go(k)},SVG(ICON[k]),l,cnt[k]?E('b',{},cnt[k]):null)),
     E('div',{class:'navsub'},'Boards'),...[inbox(),...boards()].filter(Boolean).map(l=>E('button',{class:'navi sm',onclick:()=>{go('boards');UI.boardSel=l.id;setTimeout(()=>document.getElementById('col-'+l.id)?.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'}),60)}},l===inbox()?E('span',{class:'bdot'}):E('span',{class:'bdot st-'+String(l.status||'Not started').replace(' ','')}),l===inbox()?'Loose':l.name,E('b',{},boardStats(l).open.length||''))));
   const tabs=[['today','Today','today'],['focus','Focus','focus'],null,['boards','Boards','boards'],['log','Log','log']];
-  $('#tabbar').replaceChildren(...tabs.map(x=>x?E('button',{class:'tab'+((UI.view===x[0]||(x[0]==='today'&&UI.view==='upcoming')||(x[0]==='boards'&&(UI.view==='recurring'||UI.view==='later')))?' on':''),onclick:()=>go(x[0]==='today'?UI.todaySeg:x[0])},SVG(ICON[x[2]]),x[1]):E('button',{class:'fab',id:'fab','aria-label':'Add',onclick:fab},'+')));
+  $('#tabbar').replaceChildren(...tabs.map(x=>x?E('button',{class:'tab'+((UI.view===x[0]||(x[0]==='today'&&UI.view==='upcoming')||(x[0]==='boards'&&(UI.view==='recurring'||UI.view==='later')))?' on':''),onclick:()=>go(x[0]==='today'?UI.todaySeg:x[0])},SVG(ICON[x[2]]),x[1]):E('button',{class:'fab',id:'fab','aria-label':'Add task (hold for details)',onclick:()=>{if(Date.now()-(UI.fabHeld||0)>600)fab()},oncontextmenu:e=>e.preventDefault(),onpointerdown:()=>{clearTimeout(UI.fabT);UI.fabT=setTimeout(()=>{UI.fabHeld=Date.now();openTask('')},500)},onpointerup:()=>clearTimeout(UI.fabT),onpointerleave:()=>clearTimeout(UI.fabT)},'+')));
 }
 function fab(){if(UI.view==='log')return openLog();if(UI.view==='recurring')return openRule();const l=UI.view==='boards'&&UI.boardSel&&UI.boardSel!==inbox()?.id?S.lists.get(UI.boardSel):null;openQuick(l?l.name:'',UI.view==='focus'&&UI.focus?UI.focus:'')}
 function render(){
@@ -395,6 +395,7 @@ function sheetSetup(){
 function openQuick(prefill='',effort=''){const q=$('#quickSheet');$('#qa').value=(prefill?'#'+prefill+' ':'')+(effort?'~'+effort[0]+' ':'');paintQuick();q.showModal();$('#qa').focus();const v=$('#qa').value;$('#qa').setSelectionRange(v.length,v.length)}
 function paintQuick(){const p=parseQuick($('#qa').value);$('#qaPreview').replaceChildren(...previewChips(p).filter(Boolean));$('#qaAdd').disabled=!p.title;return p}
 $('#qa').addEventListener('input',paintQuick);
+$('#bigAdd').onclick=()=>fab();$('#detailAdd').onclick=()=>openTask('',{listId:UI.view==='boards'&&UI.boardSel?UI.boardSel:undefined});
 $('#quickForm').addEventListener('submit',e=>{e.preventDefault();if(addFromQuick($('#qa').value))$('#quickSheet').close()});
 $('#qaMore').onclick=()=>{const p=parseQuick($('#qa').value);$('#quickSheet').close();openTask('',p)};
 const dq=$('#deskQuick');dq.addEventListener('input',()=>$('#deskPreview').replaceChildren(...previewChips(parseQuick(dq.value)).filter(Boolean)));
