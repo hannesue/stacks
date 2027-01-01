@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Stacks">
+<title>Stacks</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="boot" class="boot"><span class="mark"><i></i><i></i><i></i></span></div>
+
+<!-- sign in -->
+<section id="login" class="login" hidden>
+  <div class="login-card">
+    <span class="mark big"><i></i><i></i><i></i></span>
+    <h1>Stacks</h1>
+    <p class="muted" id="loginSub">Sign in to sync your tasks on every device.</p>
+    <form id="loginForm">
+      <input id="loginEmail" type="email" autocomplete="username" placeholder="Email" required>
+      <input id="loginPass" type="password" autocomplete="current-password" placeholder="Password" required minlength="6">
+      <div class="err" id="loginErr" hidden></div>
+      <button class="btn primary" id="loginGo">Sign in</button>
+      <button type="button" class="linkish" id="loginSwap">First time here? Create your account</button>
+    </form>
+  </div>
+</section>
+
+<!-- app -->
+<div id="app" class="app" hidden>
+  <aside class="side" aria-label="Navigation">
+    <div class="brand"><span class="mark"><i></i><i></i><i></i></span><b>Stacks</b></div>
+    <nav id="sideNav"></nav>
+    <div class="side-foot"><button class="side-link" id="settingsBtn2">Settings</button><span class="sync"><i id="syncDot2"></i><span id="syncTxt">Connecting…</span></span></div>
+  </aside>
+
+  <main class="main">
+    <header class="top">
+      <div class="top-row">
+        <div class="ttl"><div class="eyebrow" id="eyebrow"></div><h1 id="title">Today</h1></div>
+        <span class="spacer"></span>
+        <div class="deskadd"><input id="deskQuick" placeholder="Add a task…  try “call bank fri #business !high 10m”" autocomplete="off" aria-label="Quick add"><div class="preview" id="deskPreview"></div></div>
+        <div class="vwrap"><button class="icon-btn" id="viewBtn" aria-label="Card details"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button><div class="pop" id="densPop" hidden><div class="pop-t">Show on cards</div><div class="seg" id="densSeg"></div><p class="hint">Titles = just the task · Simple = date &amp; board · Detailed = everything</p></div></div>
+        <button class="icon-btn" id="searchBtn" aria-label="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
+        <button class="icon-btn mobile-only gear" id="settingsBtn" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><i class="dot" id="syncDot"></i></button>
+      </div>
+      <input id="search" class="search" type="search" placeholder="Search tasks, notes, boards" hidden autocomplete="off">
+      <div id="seg" class="topseg" hidden></div>
+    </header>
+    <div id="notice" class="notice" hidden></div>
+    <div id="view" class="view"></div>
+  </main>
+
+  <nav class="tabbar" id="tabbar" aria-label="Sections"></nav>
+</div>
+
+<div class="toast" id="toast" role="status"><span id="toastText"></span><button id="toastUndo">Undo</button></div>
+
+<!-- quick add (mobile) -->
+<dialog class="sheet" id="quickSheet"><form id="quickForm" method="dialog"><div class="grab"></div>
+  <div class="sheet-head"><h2>New task</h2><button type="button" class="x" data-close>Cancel</button></div>
+  <div class="sheet-body"><input id="qa" class="qa" placeholder="What needs doing?" autocomplete="off" enterkeyhint="done">
+    <div class="preview" id="qaPreview"></div>
+    <p class="hint">Type naturally: <code>tomorrow</code> <code>fri</code> <code>24/9</code> <code>in 3 days</code> · <code>!high</code> · <code>#board</code> · <code>10m</code> <code>1h</code> <code>3h</code></p></div>
+  <div class="sheet-foot"><button type="button" class="btn" id="qaMore">Details…</button><button class="btn primary" id="qaAdd" disabled>Add task</button></div>
+</form></dialog>
+
+<!-- task -->
+<dialog class="sheet wide" id="taskSheet"><form id="taskForm" method="dialog"><div class="grab"></div>
+  <div class="sheet-head"><h2 id="taskHeading">Task</h2><button type="button" class="x" data-close>Close</button></div>
+  <div class="sheet-body">
+    <input id="tTitle" class="qa title-in" name="title" required maxlength="500" autocomplete="off" placeholder="Task name">
+    <div class="grid2">
+      <div class="field"><label>Due</label><input name="dueDate" type="date"><div class="chips-row" id="tDates"></div></div>
+      <div class="field"><label for="tBoard">Board</label><select id="tBoard" name="listId"></select></div>
+      <div class="field"><label>Priority</label><div class="seg" id="tPrio"></div></div>
+      <div class="field"><label>Effort</label><div class="seg" id="tEff"></div></div>
+    </div>
+    <div class="field"><label for="tDesc">Notes</label><textarea id="tDesc" name="description" rows="3"></textarea></div>
+    <div class="field"><label for="tLink">Link</label><input id="tLink" name="link" type="url" inputmode="url" placeholder="https://" autocomplete="off"></div>
+    <div class="field" id="tChecklistWrap"><label>Checklist <span class="muted" id="tChkCount"></span></label><ul class="checklist" id="tChecklist"></ul><input id="tChkNew" class="inline-in" placeholder="Add an item and press Enter" autocomplete="off"></div>
+    <div class="field" id="tCommentsWrap"><label>Comments</label><div id="tComments"></div><div class="row"><input id="tComNew" class="inline-in" placeholder="Write a comment" autocomplete="off"><button type="button" class="btn small" id="tComAdd">Post</button></div></div>
+    <details class="history" id="tHistoryWrap"><summary>History</summary><ol id="tHistory"></ol></details>
+  </div>
+  <div class="sheet-foot" id="taskExtra"><button type="button" class="btn" id="tToggle">Mark done</button><button type="button" class="btn" id="tDup">Duplicate</button><button type="button" class="btn danger" id="tArchive">Archive</button></div>
+  <div class="sheet-foot"><button class="btn primary" id="tSave">Save</button></div>
+</form></dialog>
+
+<!-- log -->
+<dialog class="sheet" id="logSheet"><form id="logForm" method="dialog"><div class="grab"></div>
+  <div class="sheet-head"><h2 id="logHeading">New log</h2><button type="button" class="x" data-close>Cancel</button></div>
+  <div class="sheet-body"><input type="hidden" name="id">
+    <div class="field"><label>Group</label><input name="group" list="groupOptions" required maxlength="300" autocomplete="off"><datalist id="groupOptions"></datalist></div>
+    <div class="field"><label>Task</label><input name="task" maxlength="300" autocomplete="off"></div>
+    <div class="field"><label>Done date</label><input name="doneOn" type="date" required></div>
+    <div class="field"><label>Comment</label><textarea name="comment" rows="4" maxlength="10000"></textarea></div></div>
+  <div class="sheet-foot"><button type="button" class="btn danger" id="logDel">Delete</button><button class="btn primary">Save</button></div>
+</form></dialog>
+
+<!-- recurring -->
+<dialog class="sheet" id="ruleSheet"><form id="ruleForm" method="dialog"><div class="grab"></div>
+  <div class="sheet-head"><h2 id="ruleHeading">Recurring task</h2><button type="button" class="x" data-close>Cancel</button></div>
+  <div class="sheet-body"><input type="hidden" name="id">
+    <div class="field"><label>Task name</label><input name="title" required maxlength="300" autocomplete="off"></div>
+    <div class="field"><label>Notes</label><textarea name="description" rows="2"></textarea></div>
+    <div class="field"><label>Link</label><input name="link" type="url" inputmode="url" placeholder="https://" autocomplete="off"></div>
+    <div class="grid2"><div class="field"><label>Repeats</label><div class="seg" id="rCad"></div></div><div class="field"><label>Time</label><input name="time" type="time" required></div></div>
+    <div class="field" id="rDaysWrap"><label>On</label><div class="seg days" id="rDays"></div></div>
+    <p class="hint">A task lands in Loose with a due date each time it repeats.</p></div>
+  <div class="sheet-foot"><button type="button" class="btn danger" id="ruleDel">Delete</button><button class="btn primary">Save</button></div>
+</form></dialog>
+
+<!-- small prompt -->
+<dialog class="sheet" id="askSheet"><form id="askForm" method="dialog"><div class="grab"></div>
+  <div class="sheet-head"><h2 id="askHeading"></h2><button type="button" class="x" data-close>Cancel</button></div>
+  <div class="sheet-body"><input id="askInput" class="qa" autocomplete="off" maxlength="200"><p class="hint" id="askHint"></p></div>
+  <div class="sheet-foot"><button class="btn primary" id="askOk">Save</button></div>
+</form></dialog>
+
+<!-- settings -->
+<dialog class="sheet" id="setSheet"><div class="grab"></div>
+  <div class="sheet-head"><h2>Settings</h2><button type="button" class="x" data-close>Done</button></div>
+  <div class="sheet-body">
+    <div class="field"><label>Appearance</label><div class="seg" id="themeSeg"></div></div>
+    <div class="field"><label>Sync</label><p class="muted" id="setSync"></p></div>
+    <div class="field"><label>Import from the old Stacks sheet</label><p class="hint">Pick the <b>stacks-export.json</b> file Claude gave you. Safe to run twice — nothing gets duplicated.</p><input type="file" id="importFile" accept="application/json,.json"><p class="muted" id="importMsg"></p></div>
+    <div class="field"><label>Backup</label><button type="button" class="btn small" id="exportBtn">Copy all data as JSON</button></div>
+    <div class="field"><label>Account</label><p class="muted" id="setAcct"></p><button type="button" class="btn small danger" id="signOut">Sign out</button></div>
+  </div>
+</dialog>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
