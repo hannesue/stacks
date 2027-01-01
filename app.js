@@ -146,7 +146,7 @@ function schedule(){if(renderQ)return;renderQ=true;requestAnimationFrame(()=>{re
 
 function card(t,{showBoard=true,triage=false,drag=false}={}){
   const done=!!t.done,n=daysUntil(t.dueDate),dueCls=n==null?'':n<0?'red':n===0?'amber':'',link=firstLink(t.links),chk=t.checklist||[],cdone=chk.filter(c=>c.done).length,eff=EFF.find(e=>e.k===t.effort);
-  const tick=E('button',{type:'button',class:'tick p-'+String(t.priority||'medium').toLowerCase()+(done?' on':''),'aria-label':done?'Reopen':'Complete',onclick:e=>{e.stopPropagation();e.currentTarget.classList.add('on','pop');setTimeout(()=>setDone(t,!done),done?0:200)}},'✓');
+  const tick=E('button',{type:'button',class:'tick p-'+String(t.priority||'medium').toLowerCase()+(done?' on':''),'aria-label':done?'Reopen':'Complete',onclick:e=>{e.stopPropagation();const b=e.currentTarget;b.classList.add('on','pop');if(done){setDone(t,false);return}const w=b.closest('.swipe');setTimeout(()=>{if(w)collapse(w,()=>setDone(t,true));else setDone(t,true)},220)}},'✓');
   const meta=E('div',{class:'meta'},
     showBoard?E('span',{class:'chip'},listName(t.listId)):null,
     t.dueDate?E('span',{class:'chip '+dueCls},dueLabel(t.dueDate)):null,
@@ -165,6 +165,7 @@ function card(t,{showBoard=true,triage=false,drag=false}={}){
   const w=E('div',{class:'swipe'+(done?' done-row':''),'data-id':t.id},c);
   wireCard(w,c,t,drag);return w;
 }
+function collapse(w,done){w.style.maxHeight=w.offsetHeight+'px';w.classList.add('leaving');requestAnimationFrame(()=>requestAnimationFrame(()=>{w.style.maxHeight='0px'}));setTimeout(done,280)}
 function wireCard(w,c,t,drag){
   let sx=0,sy=0,dx=0,pid=null,lock=null,start=0,mouse=false;const TH=()=>Math.min(110,innerWidth*.28);
   const reset=()=>{c.classList.add('snap');c.style.transform='';w.classList.remove('dir-r','dir-l','go-r','go-l');pid=null;lock=null};
@@ -174,8 +175,8 @@ function wireCard(w,c,t,drag){
     if(lock!=='h')return;e.preventDefault();dx=x<0&&t.done?x/4:x;c.style.transform=`translateX(${Math.sign(dx)*Math.min(Math.abs(dx),innerWidth*.75)}px)`;
     w.classList.toggle('dir-r',dx>0);w.classList.toggle('dir-l',dx<0&&!t.done);w.classList.toggle('go-r',dx>TH());w.classList.toggle('go-l',dx<-TH()&&!t.done)});
   const end=e=>{if(e.pointerId!==pid)return;const l=lock,d=dx;
-    if(l==='h'&&d>TH()){c.classList.add('snap');c.style.transform='translateX(105%)';pid=null;setTimeout(()=>setDone(t,!t.done),200);return}
-    if(l==='h'&&d<-TH()&&!t.done){c.classList.add('snap');c.style.transform='translateX(-105%)';pid=null;setTimeout(()=>snooze(t),200);return}
+    if(l==='h'&&d>TH()){c.classList.add('snap');c.style.transform='translateX(105%)';pid=null;setTimeout(()=>collapse(w,()=>setDone(t,!t.done)),180);return}
+    if(l==='h'&&d<-TH()&&!t.done){c.classList.add('snap');c.style.transform='translateX(-105%)';pid=null;setTimeout(()=>collapse(w,()=>snooze(t)),180);return}
     const tap=l===null&&e.type==='pointerup'&&Date.now()-start<700&&Date.now()>suppressClick&&Math.hypot(e.clientX-sx,e.clientY-sy)<6;reset();if(tap)openTask(t.id)};
   c.addEventListener('pointerup',end);c.addEventListener('pointercancel',end);
   c.addEventListener('keydown',e=>{if(e.key==='Enter')openTask(t.id)});
@@ -194,7 +195,8 @@ function viewToday(){
   const total=overdue.length+dueToday.length+doneToday.length,left=overdue.length+dueToday.length;
   const big=!total?'Nothing due today':left===0?'All clear. Nice work.':left===1?'1 thing left today':left+' things left today';
   const sub=[overdue.length?overdue.length+' overdue':'',dueToday.length?dueToday.length+' due today':'',doneToday.length?doneToday.length+' done':''].filter(Boolean).join(' · ')||'Enjoy the space — or plan ahead';
-  const out=[overview(doneToday.length,total,left,overdue.length)];
+  const out=[];if(store.mode==='firebase'&&S.server.tasks&&S.tasks.size===0)out.push(E('div',{class:'ov one'},importCard()));
+  out.push(overview(doneToday.length,total,left,overdue.length));
   const reps=staleRepeats();
   const tidy=reps.length?E('button',{class:'act',onclick:()=>tidyRepeats(reps)},'Tidy '+reps.length+' old repeats'):null;
   const left_=[section('Overdue',overdue,{cls:'overdue',action:tidy}),section('Today',dueToday),section('High priority, no date',focus)].filter(Boolean);
@@ -212,11 +214,11 @@ function overview(done,total,left,overdue){
   const pct=total?Math.round(done/total*100):0,diff=wk-last;
   const todayCard=E('div',{class:'ovc'},E('div',{class:'ovk'},'Progress today'),
     E('div',{class:'ovbig'},total?[String(done),E('small',{},' / '+total+' done')]:'Free day'),
-    E('div',{class:'bar'},E('i',{style:'width:'+(total?Math.max(pct,done?4:0):0)+'%'})),
+    E('div',{class:'bar'},(()=>{const to=total?Math.max(pct,done?4:0):0,i=E('i',{style:'width:'+(UI.lastPct??0)+'%'});requestAnimationFrame(()=>requestAnimationFrame(()=>{i.style.width=to+'%'}));UI.lastPct=to;return i})()),
     E('div',{class:'ovsub'},!total?'Nothing due — plan ahead or pick something from Focus':left===0?'All done for today. Nice.':left+' to go'+(overdue?' · '+overdue+' overdue':'')));
   const weekCard=E('div',{class:'ovc'},E('div',{class:'ovrow'},E('div',{},E('div',{class:'ovk'},'This week'),E('div',{class:'ovbig'},String(wk),E('small',{},' done'))),
       E('div',{class:'ovside'},last||wk?E('span',{class:'delta'+(diff>0?' up':diff<0?' down':'')},(diff>0?'+':'')+diff+' vs last week'):null,streak>1?E('span',{class:'delta'},streak+'-day streak'):null)),
-    E('div',{class:'wk'},week.map(x=>E('div',{class:x.d===today?'today':x.d>today?'future':''},E('b',{},x.n||''),E('i',{style:'height:'+(x.n?Math.max(10,x.n/max*100):4)+'%'}),E('span',{},'MTWTFSS'[(wdOf(x.d)+6)%7])))));
+    E('div',{class:'wk'},week.map(x=>E('div',{class:x.d===today?'today':x.d>today?'future':''},E('b',{},x.n||''),E('i',{style:'--h:'+(x.n?Math.max(10,x.n/max*100):4)+'%'}),E('span',{},'MTWTFSS'[(wdOf(x.d)+6)%7])))));
   return E('div',{class:'ov'},todayCard,weekCard);
 }
 function staleRepeats(){
@@ -309,7 +311,8 @@ function viewSearch(){
 /* ───────── chrome ───────── */
 const NAV=[['today','Today'],['upcoming','Upcoming'],['focus','Focus'],['boards','Boards'],['log','Log'],['recurring','Recurring']];
 const TITLES={today:'Today',upcoming:'Upcoming',focus:'Focus',boards:'Boards',log:'Log',recurring:'Recurring'};
-function go(v){UI.view=v;if(v==='upcoming'||v==='today')UI.todaySeg=v;schedule();$('.main')?.scrollTo?.({top:0});window.scrollTo({top:0})}
+function go(v){if(v===UI.view&&!UI.query)return;const swap=()=>{UI.view=v;if(v==='upcoming'||v==='today')UI.todaySeg=v;UI.enter=true;render();$('.main')?.scrollTo?.({top:0});window.scrollTo({top:0})};
+  if(document.startViewTransition&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.startViewTransition(swap);else swap()}
 function renderNav(){
   const today=localDate(),open=openTasks(),cnt={today:open.filter(t=>t.dueDate&&t.dueDate<=today).length,upcoming:open.filter(t=>t.dueDate>today).length,focus:open.filter(t=>t.effort).length,boards:'',log:'',recurring:S.rules.size||''};
   $('#sideNav').replaceChildren(...NAV.map(([k,l])=>E('button',{class:'navi'+(UI.view===k&&!UI.query?' on':''),onclick:()=>go(k)},SVG(ICON[k]),l,cnt[k]?E('b',{},cnt[k]):null)),
@@ -326,7 +329,8 @@ function render(){
   if(!seg.hidden)seg.replaceChildren(E('div',{class:'seg'},[['today','Today'],['upcoming','Upcoming']].map(([k,l])=>E('button',{class:UI.view===k?'on':'',onclick:()=>go(k)},l))));
   renderNav();
   const v=UI.query?viewSearch():{today:viewToday,upcoming:viewUpcoming,focus:viewFocus,boards:viewBoards,log:viewLog,recurring:viewRecurring}[UI.view]();
-  const sx=$('#kanban')?.scrollLeft;$('#view').replaceChildren(...v.filter(Boolean));if(sx&&$('#kanban'))$('#kanban').scrollLeft=sx;
+  const sx=$('#kanban')?.scrollLeft,vw=$('#view');vw.replaceChildren(...v.filter(Boolean));
+  if(UI.enter||!UI.painted){UI.enter=false;UI.painted=true;vw.classList.remove('enter');void vw.offsetWidth;vw.classList.add('enter');[...vw.children].forEach((c,i)=>c.style.setProperty('--i',Math.min(i,8)))}if(sx&&$('#kanban'))$('#kanban').scrollLeft=sx;
   if($('#taskSheet').open)paintTaskLive();
   syncBadge();
 }
@@ -457,17 +461,24 @@ function openSettings(){$('#setAcct').textContent=user?.email||'';$('#setSync').
 $('#settingsBtn').onclick=openSettings;$('#settingsBtn2').onclick=openSettings;
 $('#signOut').onclick=async()=>{$('#setSheet').close();await store.signOut();location.reload()};
 $('#exportBtn').onclick=async()=>{const data={v:1,exportedAt:Date.now(),lists:[...S.lists.values()],tasks:[...S.tasks.values()],activity:[...S.activity.values()],rules:[...S.rules.values()]};try{await navigator.clipboard.writeText(JSON.stringify(data));toast('Copied '+data.tasks.length+' tasks as JSON')}catch(e){toast('Could not copy')}};
-$('#importFile').addEventListener('change',async e=>{
-  const file=e.target.files[0];if(!file)return;const msg=$('#importMsg');
+async function importData(file,msg){
   try{const d=JSON.parse(await file.text());if(d.v!==1||!Array.isArray(d.tasks))throw Error('Not a Stacks export');
-    const cur=inbox(),remap={};const ops=[];
-    (d.lists||[]).forEach(l=>{let id=l.id;if(l.inbox&&cur&&cur.id!==l.id){remap[l.id]=cur.id;return}const{id:_,...rest}=l;ops.push({t:'put',col:'lists',id,data:rest})});
+    const cur=ensureInbox(),remap={};const ops=[];
+    (d.lists||[]).forEach(l=>{if(l.inbox&&cur.id!==l.id){remap[l.id]=cur.id;return}const{id,...rest}=l;ops.push({t:'put',col:'lists',id,data:rest})});
     d.tasks.forEach(t=>{const{id,...rest}=t;if(remap[rest.listId])rest.listId=remap[rest.listId];ops.push({t:'put',col:'tasks',id,data:rest})});
     (d.rules||[]).forEach(r=>{const{id,...rest}=r;ops.push({t:'put',col:'rules',id,data:rest})});
     (d.activity||[]).forEach(a=>{const{id,...rest}=a;ops.push({t:'put',col:'activity',id,data:rest})});
-    msg.textContent='Importing '+d.tasks.length+' tasks…';await store.batch(ops);msg.textContent='Imported '+d.tasks.length+' tasks, '+(d.lists||[]).length+' boards, '+(d.rules||[]).length+' recurring and '+(d.activity||[]).length+' history entries.';
-  }catch(err){msg.textContent='Import failed: '+err.message}e.target.value='';
-});
+    msg('Importing '+d.tasks.length+' tasks…');await store.batch(ops);
+    msg('Imported '+d.tasks.length+' tasks, '+(d.lists||[]).length+' boards, '+(d.rules||[]).length+' recurring and '+(d.activity||[]).length+' history entries.');
+    toast('Welcome back — '+d.tasks.length+' tasks imported');
+  }catch(err){msg('Import failed: '+err.message)}
+}
+$('#importFile').addEventListener('change',e=>{const f=e.target.files[0];if(f)importData(f,t=>$('#importMsg').textContent=t);e.target.value=''});
+function importCard(){
+  const msg=E('p',{class:'hint'},'Pick the stacks-export.json file Claude sent you. Nothing gets duplicated if you run it twice.');
+  const inp=E('input',{type:'file',accept:'application/json,.json',hidden:true,onchange:e=>{const f=e.target.files[0];if(f)importData(f,t=>msg.textContent=t)}});
+  return E('div',{class:'ovc import-card'},E('div',{class:'ovk'},'Welcome to the new Stacks'),E('div',{class:'imp-t'},'Bring over your boards, tasks, recurring tasks and history'),msg,inp,E('button',{class:'pill flame',onclick:()=>inp.click()},'Import my old Stacks'));
+}
 
 /* card detail level */
 const DENS=[['title','Titles'],['simple','Simple'],['full','Detailed']];

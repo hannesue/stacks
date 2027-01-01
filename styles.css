@@ -331,3 +331,42 @@ dialog.sheet::backdrop{background:#0008;backdrop-filter:blur(2px);-webkit-backdr
 .wk .today i{background:var(--hi)}.wk .future i{background:var(--panel2)}
 .wk span{font-size:11.5px;color:var(--faint);font-weight:700}.wk .today span{color:var(--ink)}
 @media(min-width:900px){.ov{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);margin:6px 28px 22px}}
+
+/* ───── Firebase-style look: Inter, neutral surfaces, amber→orange flame accent ───── */
+:root{--bg:#f6f7f9;--panel:#fff;--panel2:#f1f3f5;--line:#e6e8ec;--ink:#1f2328;--muted:#6b7280;--faint:#a0a7b4;
+--hi:#ff9100;--flame:linear-gradient(135deg,#ffc400 0%,#ff9100 55%,#f4511e 100%);--easy:#ffca28;--medium:#ff9100;--big:#f4511e;
+--shadow:0 1px 2px #1118270a,0 6px 20px #1118270d;--ease:cubic-bezier(.2,.8,.2,1)}
+:root.dark{--bg:#0e0f13;--panel:#17191f;--panel2:#22252d;--line:#2b2f38;--ink:#eef0f4;--muted:#9aa3b2;--faint:#5d6574;--hi:#ffab40}
+html,body{font-family:"Inter",-apple-system,BlinkMacSystemFont,system-ui,sans-serif;font-feature-settings:"cv11","ss01","ss03";letter-spacing:-.011em}
+.top h1,.ovbig,.board-name,.tile .n,.next h2,.login h1{letter-spacing:-.035em}
+.top h1{font-weight:750}.card-title{font-weight:560}.sec-title{font-weight:650;letter-spacing:-.01em}
+.mark i:nth-child(1){background:linear-gradient(135deg,#ffd54f,#ffc400)}
+.mark i:nth-child(2){background:linear-gradient(135deg,#ffb300,#ff9100)}
+.mark i:nth-child(3){background:linear-gradient(135deg,#ff7043,#f4511e)}
+.fab{background:var(--flame);color:#fff;box-shadow:0 10px 24px #ff910055}
+.tab.on{color:var(--hi);background:color-mix(in srgb,var(--hi) 12%,transparent)}
+.navi.on svg{color:var(--hi)}
+.bar i{background:var(--flame);transition:width .9s var(--ease)}
+.wk i{height:var(--h);transition:height .7s var(--ease)}
+.wk .today i{background:var(--flame)}
+.tile.on{border-color:var(--hi)}
+.sec-head .act,.linkish,.chip.link,.line .lnk,.bchip.add,.col.add-col{color:#e8710a}
+:root.dark .sec-head .act,:root.dark .linkish,:root.dark .line .lnk,:root.dark .bchip.add,:root.dark .col.add-col{color:var(--hi)}
+.deskadd input:focus{border-color:var(--hi);box-shadow:0 0 0 4px color-mix(in srgb,var(--hi) 18%,transparent)}
+.tick.on{background:var(--flame);border-color:transparent;color:#fff}
+.switch.on{background:var(--hi)}
+.delta.up{color:#e8710a}:root.dark .delta.up{color:var(--hi)}
+.pill.flame{background:var(--flame);color:#fff;flex:none;padding:12px 20px;margin-top:10px;box-shadow:0 8px 20px #ff910040}
+.ov.one{grid-template-columns:1fr!important}
+.import-card .imp-t{font-size:20px;font-weight:700;letter-spacing:-.02em;margin-top:2px}
+/* motion */
+button,.card,.tile,.bchip,.navi,.pill,.btn{transition:transform .18s var(--ease),background-color .2s,box-shadow .2s,opacity .2s,color .2s,border-color .2s}
+button:active,.tile:active,.pill:active,.btn:active{transform:scale(.97)}
+.card:active{transform:scale(.985)}
+.view.enter>*{animation:rise .42s var(--ease) both;animation-delay:calc(var(--i,0)*35ms)}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+.swipe{transition:max-height .28s var(--ease),opacity .22s,margin .28s var(--ease)}
+.swipe.leaving{opacity:0;margin-bottom:0}
+.tick.pop{animation:pop .35s var(--ease)}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.22s}
+.toast{transition:.35s var(--ease)}
