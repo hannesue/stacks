@@ -173,7 +173,13 @@ function collapse(w,done){w.style.maxHeight=w.offsetHeight+'px';w.classList.add(
 function wireCard(w,c,t,drag){
   let sx=0,sy=0,dx=0,pid=null,lock=null,start=0,mouse=false;const TH=()=>Math.min(110,innerWidth*.28);
   const reset=()=>{c.classList.add('snap');c.style.transform='';w.classList.remove('dir-r','dir-l','go-r','go-l');pid=null;lock=null};
-  c.addEventListener('pointerdown',e=>{if(e.target.closest('button,a')||pid!==null)return;mouse=e.pointerType==='mouse';if(mouse&&e.button!==0)return;pid=e.pointerId;sx=e.clientX;sy=e.clientY;dx=0;lock=null;start=Date.now();c.classList.remove('snap');if(mouse&&drag)startDrag(e,w,t)});
+  let lp=null;
+  c.addEventListener('pointerdown',e=>{if(e.target.closest('button,a')||pid!==null)return;mouse=e.pointerType==='mouse';if(mouse&&e.button!==0)return;pid=e.pointerId;sx=e.clientX;sy=e.clientY;dx=0;lock=null;start=Date.now();c.classList.remove('snap');
+    if(mouse&&drag)startDrag(e,w,t);
+    else if(!mouse&&drag){clearTimeout(lp);lp=setTimeout(()=>{if(lock!==null||pid===null)return;lock='drag';pid=null;try{navigator.vibrate&&navigator.vibrate(12)}catch(_){}startDrag({clientX:sx,clientY:sy},w,t,true)},380)}});
+  c.addEventListener('pointermove',e=>{if(lp&&Math.hypot(e.clientX-sx,e.clientY-sy)>9){clearTimeout(lp);lp=null}},{capture:true});
+  c.addEventListener('pointerup',()=>{clearTimeout(lp);lp=null},{capture:true});
+  c.addEventListener('contextmenu',e=>{if(drag)e.preventDefault()});
   c.addEventListener('pointermove',e=>{if(e.pointerId!==pid||mouse)return;const x=e.clientX-sx,y=e.clientY-sy;
     if(lock===null&&(Math.abs(x)>9||Math.abs(y)>9)){lock=Math.abs(x)>Math.abs(y)*1.15?'h':'v';if(lock==='h')try{c.setPointerCapture(pid)}catch(_){}}
     if(lock!=='h')return;e.preventDefault();dx=x<0&&t.done?x/4:x;c.style.transform=`translateX(${Math.sign(dx)*Math.min(Math.abs(dx),innerWidth*.75)}px)`;
@@ -185,7 +191,7 @@ function wireCard(w,c,t,drag){
   c.addEventListener('pointerup',end);c.addEventListener('pointercancel',end);
   c.addEventListener('keydown',e=>{if(e.key==='Enter')openTask(t.id)});
 }
-function section(title,items,opts={}){if(!items.length&&!opts.always)return null;return E('section',{class:'section'},E('div',{class:'sec-head'+(opts.cls?' '+opts.cls:'')},E('span',{class:'sec-title'},title),E('span',{class:'sec-count'},items.length),opts.action||null),items.map(t=>card(t,opts)))}
+function section(title,items,opts={}){if(!items.length&&!opts.always)return null;return E('section',{class:'section'+(opts.eff!==undefined?' dropzone':''),'data-eff':opts.eff},E('div',{class:'sec-head'+(opts.cls?' '+opts.cls:'')},E('span',{class:'sec-title'},title),E('span',{class:'sec-count'},items.length),opts.action||null),items.map(t=>card(t,opts)),!items.length&&opts.eff!==undefined?E('div',{class:'dropempty'},'Drop tasks here'):null)}
 function ring(done,total){const r=28,C=2*Math.PI*r,p=total?done/total:1,s=SVG(`<circle class="track" cx="34" cy="34" r="${r}"/><circle class="fill" cx="34" cy="34" r="${r}" transform="rotate(-90 34 34)" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-p)}"/><text x="34" y="35">${Math.round(p*100)}%</text>`);s.setAttribute('viewBox','0 0 68 68');s.setAttribute('class','ring');return s}
 function emptyState(icon,text){return E('div',{class:'empty'},E('div',{class:'empty-big'},icon),text)}
 
@@ -210,6 +216,7 @@ function viewToday(){
   out.push(isDesk()?E('div',{class:'cols2'},E('div',{},left_),E('div',{},right_)):E('div',{},left_,right_));
   return out;
 }
+function countUp(el,to){const from=+(el.dataset.from||0);if(from===to||matchMedia('(prefers-reduced-motion: reduce)').matches){el.textContent=to;return}const t0=performance.now(),dur=700;const step=n=>{const p=Math.min(1,(n-t0)/dur),e=1-Math.pow(1-p,3);el.textContent=Math.round(from+(to-from)*e);if(p<1)requestAnimationFrame(step)};requestAnimationFrame(step)}
 function overview(done,total,left,overdue){
   const today=localDate(),monday=addDays(today,-((wdOf(today)+6)%7)),per=new Map();
   for(const t of S.tasks.values())if(t.done&&t.completedAt){const d=localDate(new Date(t.completedAt));per.set(d,(per.get(d)||0)+1)}
@@ -218,12 +225,12 @@ function overview(done,total,left,overdue){
   let streak=0,d=(per.get(today)||0)?today:addDays(today,-1);while((per.get(d)||0)>0){streak++;d=addDays(d,-1)}
   const pct=total?Math.round(done/total*100):0,diff=wk-last;
   const todayCard=E('div',{class:'ovc'},E('div',{class:'ovk'},'Progress today'),
-    E('div',{class:'ovbig'},total?[String(done),E('small',{},' / '+total+' done')]:'Free day'),
+    E('div',{class:'ovbig'},total?[(()=>{const n=E('span',{},String(UI.lastDone??0));n.dataset.from=UI.lastDone??0;requestAnimationFrame(()=>countUp(n,done));UI.lastDone=done;return n})(),E('small',{},' / '+total+' done')]:'Free day'),
     E('div',{class:'bar'},(()=>{const to=total?Math.max(pct,done?4:0):0,i=E('i',{style:'width:'+(UI.lastPct??0)+'%'});requestAnimationFrame(()=>requestAnimationFrame(()=>{i.style.width=to+'%'}));UI.lastPct=to;return i})()),
     E('div',{class:'ovsub'},!total?'Nothing due — plan ahead or pick something from Focus':left===0?'All done for today. Nice.':left+' to go'+(overdue?' · '+overdue+' overdue':'')));
-  const weekCard=E('div',{class:'ovc'},E('div',{class:'ovrow'},E('div',{},E('div',{class:'ovk'},'This week'),E('div',{class:'ovbig'},String(wk),E('small',{},' done'))),
+  const weekCard=E('div',{class:'ovc'},E('div',{class:'ovrow'},E('div',{},E('div',{class:'ovk'},'This week'),E('div',{class:'ovbig'},(()=>{const n=E('span',{},String(UI.lastWk??0));n.dataset.from=UI.lastWk??0;requestAnimationFrame(()=>countUp(n,wk));UI.lastWk=wk;return n})(),E('small',{},' done'))),
       E('div',{class:'ovside'},last||wk?E('span',{class:'delta'+(diff>0?' up':diff<0?' down':'')},(diff>0?'+':'')+diff+' vs last week'):null,streak>1?E('span',{class:'delta'},streak+'-day streak'):null)),
-    E('div',{class:'wk'},week.map(x=>E('div',{class:x.d===today?'today':x.d>today?'future':''},E('b',{},x.n||''),E('i',{style:'--h:'+(x.n?Math.max(10,x.n/max*100):4)+'%'}),E('span',{},'MTWTFSS'[(wdOf(x.d)+6)%7])))));
+    E('div',{class:'wk'},week.map((x,i)=>E('div',{class:x.d===today?'today':x.d>today?'future':''},E('b',{},x.n||''),E('i',{style:'--h:'+(x.n?Math.max(10,x.n/max*100):4)+'%;--d:'+i}),E('span',{},'MTWTFSS'[(wdOf(x.d)+6)%7])))));
   return E('div',{class:'ov'},todayCard,weekCard);
 }
 function parkOld(){
@@ -259,7 +266,7 @@ function viewUpcoming(){
 }
 function viewFocus(){
   const today=localDate(),open=openTasks().filter(t=>t.dueDate&&t.dueDate<=today),sized=open.filter(t=>EFF.some(e=>e.k===t.effort)),f=UI.focus;
-  const tiles=E('div',{class:'tiles'+(f?' f':'')},EFF.map(e=>E('button',{class:'tile '+e.k+(f===e.k?' on':''),onclick:()=>{UI.focus=UI.focus===e.k?null:e.k;schedule()}},E('i',{class:'edot '+e.k}),E('span',{class:'n'},open.filter(t=>t.effort===e.k).length),E('span',{},E('div',{class:'l'},e.name),E('div',{class:'t'},e.time)))));
+  const tiles=E('div',{class:'tiles'+(f?' f':'')},EFF.map(e=>E('button',{class:'tile '+e.k+(f===e.k?' on':''),'data-eff':e.k,onclick:()=>{if(Date.now()<suppressClick)return;UI.focus=UI.focus===e.k?null:e.k;schedule()}},E('i',{class:'edot '+e.k}),E('span',{class:'n'},open.filter(t=>t.effort===e.k).length),E('span',{},E('div',{class:'l'},e.name),E('div',{class:'t'},e.time)))));
   const rank=(a,b)=>(PRANK[a.priority]??2)-(PRANK[b.priority]??2)||byDue(a,b)||(a.createdAt||0)-(b.createdAt||0);
   const pool=open.filter(t=>!f||t.effort===f).sort((a,b)=>(a.effort?0:1)-(b.effort?0:1)||rank(a,b));
   if(!pool.some(t=>t.id===UI.pick))UI.pick=pool[0]?.id;
@@ -267,10 +274,11 @@ function viewFocus(){
   out.push(E('p',{class:'hint focus-hint'},open.length?(f?'Got '+EFF.find(e=>e.k===f).time.replace('~','')+'? Here’s what fits today.':open.length+' on today’s plate. Tap a block to see what fits the time you have.'):'Your plan for today is empty.'));
   if(p){const e=EFF.find(x=>x.k===p.effort);out.push(E('div',{class:'next'},E('div',{class:'k'},'Next up'),E('h2',{},p.title),E('div',{class:'meta'},e?E('span',{class:'chip eff-'+e.k},e.name+' · '+e.time):null,E('span',{class:'chip'},listName(p.listId)),E('span',{class:'chip'},dueLabel(p.dueDate))),
     E('div',{class:'actions'},E('button',{class:'pill accent',onclick:()=>setDone(p,true)},'Mark done'),pool.length>1?E('button',{class:'pill',onclick:()=>{const o=pool.filter(x=>x.id!==p.id);UI.pick=o[Math.floor(Math.random()*o.length)].id;schedule()}},'Shuffle'):null,E('button',{class:'pill',onclick:()=>openTask(p.id)},'Open'))))}
-  const secs=(f?EFF.filter(e=>e.k===f):EFF).map(e=>section(e.name+' · '+e.time,sized.filter(t=>t.effort===e.k).sort(rank),{showBoard:true})).filter(Boolean);
+  const secs=(f?EFF.filter(e=>e.k===f):EFF).map(e=>section(e.name+' · '+e.time,sized.filter(t=>t.effort===e.k).sort(rank),{showBoard:true,drag:true,eff:e.k,always:open.length>0})).filter(Boolean);
   out.push(!f&&isDesk()?E('div',{class:'cols3'},secs):E('div',{},secs));
   const uns=open.filter(t=>!t.effort).sort(rank);
-  if(uns.length&&!f)out.push(section('How long will these take?',uns,{triage:true}));
+  if(uns.length&&!f)out.push(section('How long will these take?',uns,{triage:true,drag:true,eff:''}));
+  if(open.length)out.splice(2,0,E('p',{class:'hint focus-hint dnd-hint'},isDesk()?'Drag tasks between Easy, Medium and Big to resize them.':'Press and hold a task, then drag it to Easy, Medium or Big.'));
   if(!open.length||open.length<3){const wins=openTasks().filter(t=>!(t.dueDate&&t.dueDate<=today)&&t.effort==='easy').sort(rank).slice(0,5);
     if(wins.length)out.push(section('Quick wins to pull into today',wins,{pull:true}));
     else if(!open.length)out.push(emptyState('✨','Nothing planned for today. Give a task a date of today and it shows up here.'))}
@@ -364,12 +372,21 @@ function render(){
 
 /* ───────── desktop drag & drop ───────── */
 let drag=null;
-function startDrag(e,w,t){drag={t,w,x:e.clientX,y:e.clientY,on:false,ghost:null,target:null,before:null};document.addEventListener('pointermove',dragMove);document.addEventListener('pointerup',dragEnd,{once:true})}
+function startDrag(e,w,t,touch){
+  drag={t,w,x:e.clientX,y:e.clientY,on:false,ghost:null,target:undefined,before:null,mode:UI.view==='focus'?'effort':'list',touch};
+  if(touch){activateDrag();dragMove(e);document.addEventListener('touchmove',touchMove,{passive:false});document.addEventListener('touchend',dragEnd,{once:true});document.addEventListener('touchcancel',dragEnd,{once:true})}
+  else{document.addEventListener('pointermove',dragMove);document.addEventListener('pointerup',dragEnd,{once:true})}
+}
+function touchMove(e){e.preventDefault();const p=e.touches[0];if(p)dragMove({clientX:p.clientX,clientY:p.clientY})}
+function activateDrag(){const d=drag;d.on=true;d.w.classList.add('dragging');const r=d.w.getBoundingClientRect();d.ghost=d.w.cloneNode(true);d.ghost.classList.add('ghost');d.ghost.style.width=r.width+'px';d.ox=d.x-r.left;d.oy=d.y-r.top;document.body.append(d.ghost);document.body.classList.add('is-dragging');$$('[data-eff]').forEach(x=>x.classList.add('can-drop'))}
+function clearDrop(){$$('.drop-line').forEach(x=>x.remove());$$('.drop').forEach(x=>x.classList.remove('drop'))}
 function dragMove(e){
-  const d=drag;if(!d)return;if(!d.on){if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<6)return;d.on=true;d.w.classList.add('dragging');d.ghost=d.w.cloneNode(true);d.ghost.classList.add('ghost');document.body.append(d.ghost)}
-  d.ghost.style.transform=`translate(${e.clientX-20}px,${e.clientY-20}px) rotate(2deg)`;
-  $$('.drop-line').forEach(x=>x.remove());$$('.col.drop').forEach(x=>x.classList.remove('drop'));
-  const col=document.elementFromPoint(e.clientX,e.clientY)?.closest('.col[data-list]');d.target=null;if(!col)return;
+  const d=drag;if(!d)return;if(!d.on){if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<6)return;activateDrag()}
+  d.ghost.style.transform=`translate(${e.clientX-(d.ox||20)}px,${e.clientY-(d.oy||20)}px) rotate(1.5deg) scale(1.02)`;
+  clearDrop();const hit=document.elementFromPoint(e.clientX,e.clientY);
+  if(d.mode==='effort'){const z=hit?.closest('[data-eff]');d.target=z?z.dataset.eff:undefined;if(z)z.classList.add('drop');
+    const vh=innerHeight;if(e.clientY>vh-80)scrollBy(0,12);else if(e.clientY<90)scrollBy(0,-12);const m=$('.main');if(m&&isDesk()){if(e.clientY>vh-80)m.scrollTop+=12;else if(e.clientY<90)m.scrollTop-=12}return}
+  const col=hit?.closest('.col[data-list]');d.target=undefined;if(!col)return;
   const body=col.querySelector('.col-body'),cards=[...body.querySelectorAll(':scope > .swipe')].filter(x=>x!==d.w&&!S.tasks.get(x.dataset.id)?.done);
   const before=cards.find(c=>{const r=c.getBoundingClientRect();return e.clientY<r.top+r.height/2});
   const line=E('div',{class:'drop-line'});before?body.insertBefore(line,before):(cards.length?cards[cards.length-1].after(line):body.prepend(line));
@@ -377,9 +394,11 @@ function dragMove(e){
   const k=$('#kanban');if(k){const r=k.getBoundingClientRect();if(e.clientX>r.right-60)k.scrollLeft+=14;else if(e.clientX<r.left+60)k.scrollLeft-=14}
 }
 function dragEnd(){
-  const d=drag;drag=null;document.removeEventListener('pointermove',dragMove);if(!d)return;
-  $$('.drop-line').forEach(x=>x.remove());$$('.col.drop').forEach(x=>x.classList.remove('drop'));d.ghost?.remove();d.w.classList.remove('dragging');
-  if(!d.on)return;suppressClick=Date.now()+300;if(d.target)moveTask(S.tasks.get(d.t.id)||d.t,d.target,d.before);
+  const d=drag;drag=null;document.removeEventListener('pointermove',dragMove);document.removeEventListener('touchmove',touchMove);if(!d)return;
+  clearDrop();$$('.can-drop').forEach(x=>x.classList.remove('can-drop'));document.body.classList.remove('is-dragging');d.ghost?.remove();d.w.classList.remove('dragging');
+  if(!d.on)return;suppressClick=Date.now()+350;const t=S.tasks.get(d.t.id)||d.t;
+  if(d.mode==='effort'){if(d.target!==undefined&&d.target!==(t.effort||'')){const prev=t.effort||'';patchTask(t,{effort:d.target});const e=EFF.find(x=>x.k===d.target);toast(e?'Sized as '+e.name+' · '+e.time:'Size cleared',()=>patchTask(S.tasks.get(t.id)||t,{effort:prev}))}return}
+  if(d.target)moveTask(t,d.target,d.before);
 }
 
 /* ───────── sheets ───────── */
@@ -395,7 +414,7 @@ function sheetSetup(){
 function openQuick(prefill='',effort=''){const q=$('#quickSheet');$('#qa').value=(prefill?'#'+prefill+' ':'')+(effort?'~'+effort[0]+' ':'');paintQuick();q.showModal();$('#qa').focus();const v=$('#qa').value;$('#qa').setSelectionRange(v.length,v.length)}
 function paintQuick(){const p=parseQuick($('#qa').value);$('#qaPreview').replaceChildren(...previewChips(p).filter(Boolean));$('#qaAdd').disabled=!p.title;return p}
 $('#qa').addEventListener('input',paintQuick);
-$('#bigAdd').onclick=()=>fab();$('#detailAdd').onclick=()=>openTask('',{listId:UI.view==='boards'&&UI.boardSel?UI.boardSel:undefined});
+$('#dfabMain').onclick=()=>fab();$('#dfabDetail').onclick=()=>openTask('',{listId:UI.view==='boards'&&UI.boardSel?UI.boardSel:undefined});
 $('#quickForm').addEventListener('submit',e=>{e.preventDefault();if(addFromQuick($('#qa').value))$('#quickSheet').close()});
 $('#qaMore').onclick=()=>{const p=parseQuick($('#qa').value);$('#quickSheet').close();openTask('',p)};
 const dq=$('#deskQuick');dq.addEventListener('input',()=>$('#deskPreview').replaceChildren(...previewChips(parseQuick(dq.value)).filter(Boolean)));

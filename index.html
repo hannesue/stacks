@@ -40,7 +40,6 @@
 <div id="app" class="app" hidden>
   <aside class="side" aria-label="Navigation">
     <div class="brand"><span class="mark"><i></i><i></i><i></i></span><b>Stacks</b></div>
-    <div class="addbox"><button class="bigadd" id="bigAdd"><span>＋</span> Add task</button><button class="detadd" id="detailAdd" title="Add with all details"><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h9"/></svg></button></div>
     <nav id="sideNav"></nav>
     <div class="side-foot"><button class="side-link" id="settingsBtn2">Settings</button><span class="sync"><i id="syncDot2"></i><span id="syncTxt">Connecting…</span></span></div>
   </aside>
@@ -63,6 +62,7 @@
   </main>
 
   <nav class="tabbar" id="tabbar" aria-label="Sections"></nav>
+  <div class="dfab"><button class="dfab-sub" id="dfabDetail" title="Add with all details" aria-label="Add with details"><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h9"/></svg><span>Details</span></button><button class="dfab-main" id="dfabMain" title="Quick add (N)" aria-label="Quick add">+</button></div>
 </div>
 
 <div class="toast" id="toast" role="status"><span id="toastText"></span><button id="toastUndo">Undo</button></div>
