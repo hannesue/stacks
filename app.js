@@ -2,7 +2,7 @@ import {createStore} from './store.js';
 import {firebaseConfig} from './config.js';
 
 /* ───────── helpers ───────── */
-const BUILD='b1798829826';
+const BUILD='b1798830095';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const E=(tag,attrs={},...kids)=>{const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs||{})){if(k==='class')e.className=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(v!==false&&v!=null)e.setAttribute(k,v===true?'':v)}for(const k of kids.flat())if(k!=null&&k!==false)e.append(k.nodeType?k:document.createTextNode(String(k)));return e};
 const SVG=p=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.innerHTML=p;return s};
@@ -26,7 +26,7 @@ const when=ms=>{if(!ms)return'';const d=new Date(ms),ds=localDate(d),n=daysUntil
 
 /* ───────── state ───────── */
 const S={lists:new Map(),tasks:new Map(),rules:new Map(),activity:new Map(),claims:new Map(),server:{},pending:{},loaded:false};
-const UI={fmode:(()=>{try{return localStorage.getItem('stacks-fmode')||'matrix'}catch(e){return'matrix'}})(),density:(()=>{try{return localStorage.getItem('stacks-density')||'simple'}catch(e){return'simple'}})(),view:'today',todaySeg:'today',boardSel:null,focus:null,query:'',doneOpen:{},showAllUnsized:false};
+const UI={bgroup:(()=>{try{return localStorage.getItem('stacks-bgroup')||'board'}catch(e){return 'board'}})(),fmode:(()=>{try{return localStorage.getItem('stacks-fmode')||'matrix'}catch(e){return'matrix'}})(),density:(()=>{try{return localStorage.getItem('stacks-density')||'simple'}catch(e){return'simple'}})(),view:'today',todaySeg:'today',boardSel:null,focus:null,query:'',doneOpen:{},showAllUnsized:false};
 let store=null,user=null,renderQ=false,undoFn=null,toastT=0,suppressClick=0;
 const isDesk=()=>matchMedia('(min-width:900px)').matches;
 
@@ -273,6 +273,7 @@ const prioGroup=t=>important(t)?'must':t.priority==='Low'?'could':'should';
 function mxOf(t){if(!t.effort)return null;const q=t.effort==='easy';return important(t)?(q?'qw':'bb'):(q?'fi':'lt')}
 function applyZone(t,z){
   const[kind,v]=z.split(':'),prev={effort:t.effort||'',priority:t.priority||'Medium'},p={};
+  if(kind==='list'){if(t.listId===v)return;const from=t.listId;moveTask(t,v,null);toast('Moved to '+listName(v),()=>moveTask(S.tasks.get(t.id)||t,from,null));return}
   const imp=()=>t.priority==='Critical'?'Critical':'High',unimp=()=>important(t)?'Medium':(t.priority||'Medium');
   if(kind==='eff')p.effort=v;
   else if(kind==='prio')p.priority=v==='must'?imp():v==='should'?'Medium':'Low';
@@ -309,7 +310,6 @@ function viewFocus(){
   const p=S.tasks.get(UI.pick);
   const nextCard=p?E('div',{class:'next'},E('div',{class:'k'},'Next up'),E('h2',{},p.title),E('div',{class:'meta'},EFF.find(x=>x.k===p.effort)?E('span',{class:'chip'},EFF.find(x=>x.k===p.effort).name):null,E('span',{class:'chip pchip p-'+String(p.priority||'Medium').toLowerCase()},PNAME[p.priority]||'Low priority'),E('span',{class:'chip'},listName(p.listId)),E('span',{class:'chip'},dueLabel(p.dueDate))),
     E('div',{class:'actions'},E('button',{class:'pill accent',onclick:()=>setDone(p,true)},'Mark done'),pool.length>1?E('button',{class:'pill',onclick:()=>{const o=pool.filter(x=>x.id!==p.id);UI.pick=o[Math.floor(Math.random()*o.length)].id;schedule()}},'Shuffle'):null,E('button',{class:'pill',onclick:()=>openTask(p.id)},'Open'))):null;
-  const hint=txt=>E('p',{class:'hint focus-hint'},txt);
   if(!open.length){out.push(hint('Your plan for today is empty.'));
     const wins=openTasks().filter(t=>t.effort==='easy'||important(t)).sort(rank).slice(0,5);
     if(wins.length)out.push(section('Pull something into today',wins,{pull:true}));else out.push(emptyState('✨','Nothing planned for today. Give a task today’s date and it shows up here.'));return out}
@@ -335,18 +335,29 @@ function viewFocus(){
   return out;
 }
 function boardStats(l){const own=liveTasks().filter(t=>t.listId===l.id),open=own.filter(t=>!t.done).sort(byDue),today=localDate();return{own,open,done:own.filter(t=>t.done).sort((a,b)=>(b.completedAt||0)-(a.completedAt||0)),overdue:open.filter(t=>t.dueDate&&t.dueDate<today).length,next:open.find(t=>t.dueDate)}}
-function viewBoards(){return isDesk()?viewKanban():viewBoardsMobile()}
+const hint=txt=>E('p',{class:'hint focus-hint'},txt);
+const BG=[['board','Boards'],['prio','Priority'],['size','Size']];
+function groupSwitch(){return E('div',{class:'fseg-wrap bgroup'},E('div',{class:'seg fseg'},BG.map(([k,l])=>E('button',{class:(UI.bgroup||'board')===k?'on':'',onclick:()=>{UI.bgroup=k;try{localStorage.setItem('stacks-bgroup',k)}catch(e){}UI.enter=true;schedule()}},l))))}
+function viewBoards(){const g=UI.bgroup||'board';if(g!=='board')return[groupSwitch(),...viewGrouped(g)];const v=isDesk()?viewKanban():viewBoardsMobile();return[groupSwitch(),...(Array.isArray(v)?v:[v])]}
+function viewGrouped(g){
+  const open=openTasks(),rank=(a,b)=>byDue(a,b);
+  const tip=isDesk()?'Drag a task to another column to change its '+(g==='prio'?'priority':'size')+'.':'Press and hold a task, then drag it to another group.';
+  const groups=g==='prio'?PR.map(x=>({drop:'prio:'+x.k,title:x.name,sub:x.sub,sclass:'pc-'+x.pc,items:open.filter(t=>prioGroup(t)===x.k)}))
+    :[...EFF.map(e=>({drop:'eff:'+e.k,title:e.name,sub:e.time,sclass:'eg-'+e.k,items:open.filter(t=>t.effort===e.k)})),{drop:'eff:',title:'Not sized',sub:'How long?',sclass:'eg-none',items:open.filter(t=>!t.effort)}];
+  const secs=groups.map(x=>section(x.title,x.items.sort(rank),{drop:x.drop,always:true,drag:true,showBoard:true,sclass:x.sclass+(isDesk()?' gcol':''),action:E('span',{class:'mx-sub'},x.sub)}));
+  return[hint(open.length+' open tasks across all boards. '+tip),isDesk()?E('div',{class:'gboard g'+groups.length},secs):E('div',{},secs)];
+}
 function viewBoardsMobile(){
   const all=[inbox(),...boards()].filter(Boolean);
   if(!UI.boardSel||!all.some(l=>l.id===UI.boardSel))UI.boardSel=(boards()[0]||all[0])?.id||null;
-  const bar=E('div',{class:'board-bar'},all.map(l=>{const isLoose=l===inbox(),n=boardStats(l).open.length;return E('button',{class:'bchip'+(l.id===UI.boardSel?' on':''),onclick:e=>{UI.boardSel=l.id;schedule()}},isLoose?null:E('span',{class:'bdot st-'+String(l.status||'Not started').replace(' ','')}),isLoose?'Loose':l.name,E('b',{},n))}),E('button',{class:'bchip add',onclick:newBoard},'＋ Board'),E('button',{class:'bchip add',onclick:()=>go('recurring')},'↻ Recurring'),laterTasks().length?E('button',{class:'bchip add',onclick:()=>go('later')},'🗂 Later ',E('b',{},laterTasks().length)):null,E('button',{class:'bchip add',onclick:()=>go('money')},'💶 Money back ',liveClaims().length?E('b',{},liveClaims().length):null));
+  const bar=E('div',{class:'board-bar'},all.map(l=>{const isLoose=l===inbox(),n=boardStats(l).open.length;return E('button',{class:'bchip'+(l.id===UI.boardSel?' on':''),'data-drop':'list:'+l.id,onclick:e=>{if(Date.now()<suppressClick)return;UI.boardSel=l.id;schedule()}},isLoose?null:E('span',{class:'bdot st-'+String(l.status||'Not started').replace(' ','')}),isLoose?'Loose':l.name,E('b',{},n))}),E('button',{class:'bchip add',onclick:newBoard},'＋ Board'),E('button',{class:'bchip add',onclick:()=>go('recurring')},'↻ Recurring'),laterTasks().length?E('button',{class:'bchip add',onclick:()=>go('later')},'🗂 Later ',E('b',{},laterTasks().length)):null,E('button',{class:'bchip add',onclick:()=>go('money')},'💶 Money back ',liveClaims().length?E('b',{},liveClaims().length):null));
   const l=all.find(x=>x.id===UI.boardSel);if(!l)return[bar,emptyState('▦','No boards yet.')];
   const isLoose=l===inbox(),st=boardStats(l),cur=l.status||'Not started';
   const head=E('div',{class:'board-card'},E('h2',{class:'board-name'},isLoose?'Loose tasks':l.name),
     E('div',{class:'stats'},E('div',{class:'stat'},E('b',{},st.open.length),E('span',{},'open')),E('div',{class:'stat'},E('b',{style:st.overdue?'color:var(--red)':''},st.overdue),E('span',{},'overdue')),E('div',{class:'stat'},E('b',{style:'font-size:15px;line-height:24px'},st.next?dueLabel(st.next.dueDate):'—'),E('span',{},'next due'))),
     isLoose?null:E('div',{class:'seg'},STATUSES.map(s=>E('button',{class:cur===s?'on':'',onclick:()=>{if(s!==cur)setStatus(l,s)}},s))),
     E('div',{class:'actions'},E('button',{class:'pill accent',onclick:()=>openQuick(isLoose?'':l.name)},'＋ Add here'),isLoose?null:E('button',{class:'pill',onclick:()=>renameBoard(l)},'Rename'),isLoose?null:E('button',{class:'pill',onclick:()=>archiveBoard(l)},'Archive')));
-  const out=[bar,head,st.open.length?E('section',{class:'section'},st.open.sort(byPos).map(t=>card(t,{showBoard:false}))):emptyState('🗂','No open tasks here.')];
+  const out=[bar,head,st.open.length?E('section',{class:'section'},E('p',{class:'hint',style:'margin:0 4px 8px'},'Press and hold a task, then drop it on another board above.'),st.open.sort(byPos).map(t=>card(t,{showBoard:false,drag:true}))):emptyState('🗂','No open tasks here.')];
   if(st.done.length){const o=UI.doneOpen[l.id];out.push(E('section',{class:'section'},E('button',{class:'fold',onclick:()=>{UI.doneOpen[l.id]=!o;schedule()}},(o?'▾ ':'▸ ')+'Done ('+st.done.length+')'),o?st.done.map(t=>card(t,{showBoard:false})):null))}
   return out;
 }
@@ -423,7 +434,7 @@ function render(){
 /* ───────── desktop drag & drop ───────── */
 let drag=null;
 function startDrag(e,w,t,touch){
-  drag={t,w,x:e.clientX,y:e.clientY,on:false,ghost:null,target:undefined,before:null,mode:UI.view==='focus'?'zone':'list',touch};
+  drag={t,w,x:e.clientX,y:e.clientY,on:false,ghost:null,target:undefined,before:null,mode:(UI.view==='focus'||(UI.view==='boards'&&(UI.bgroup!=='board'||!isDesk())))?'zone':'list',touch};
   if(touch){activateDrag();dragMove(e);document.addEventListener('touchmove',touchMove,{passive:false});document.addEventListener('touchend',dragEnd,{once:true});document.addEventListener('touchcancel',dragEnd,{once:true})}
   else{document.addEventListener('pointermove',dragMove);document.addEventListener('pointerup',dragEnd,{once:true})}
 }
