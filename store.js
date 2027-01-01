@@ -1,6 +1,6 @@
 /* Data layer. Firebase (live sync + offline cache) when config.js has a config, otherwise a local demo store. */
 const FB='https://www.gstatic.com/firebasejs/10.14.1/';
-const COLS=['lists','tasks','rules','activity'];
+const COLS=['lists','tasks','rules','activity','claims'];
 const clean=o=>JSON.parse(JSON.stringify(o)); // Firestore refuses undefined
 
 export async function createStore(config){
@@ -50,6 +50,7 @@ function demoStore(){
   const emit=()=>listeners.forEach(fn=>COLS.forEach(col=>fn(col,Object.entries(data[col]).map(([id,v])=>({id,...v})),{fromCache:false,pending:false})));
   if(ch)ch.onmessage=()=>{data=load()||data;emit()};
   if(!data){data={lists:{},tasks:{},rules:{},activity:{}};seed(data);save()}
+  if(!data.claims)data.claims={};
   const w=fn=>{fn();save();queueMicrotask(emit)};
   return{
     mode:'demo',

@@ -121,6 +121,19 @@
   <div class="sheet-foot"><button type="button" class="btn danger" id="ruleDel">Delete</button><button class="btn primary">Save</button></div>
 </form></dialog>
 
+<!-- money back case -->
+<dialog class="sheet" id="claimSheet"><form id="claimForm" method="dialog"><div class="grab"></div>
+  <div class="sheet-head"><h2 id="claimHeading">New case</h2><button type="button" class="x" data-close>Cancel</button></div>
+  <div class="sheet-body">
+    <div class="field"><label>Getting it back from</label><input name="who" required maxlength="200" autocomplete="off" placeholder="e.g. Uber One, hotel, Revolut dispute"></div>
+    <div class="field"><label>Amount (€)</label><input name="amount" type="number" inputmode="decimal" step="0.01" min="0"></div>
+    <div class="field"><label>Status</label><div class="seg" id="cSt"></div></div>
+    <div class="field"><label>Last action</label><input name="lastAction" maxlength="300" autocomplete="off" placeholder="e.g. Sent evidence by email"></div>
+    <div class="field"><label>Notes</label><textarea name="notes" rows="2" placeholder="Case number, deadline, next step…"></textarea></div>
+    <label class="mchk"><input type="checkbox" name="today"> I took an action today</label></div>
+  <div class="sheet-foot"><button type="button" class="btn danger" id="claimDel">Delete</button><button class="btn primary">Save</button></div>
+</form></dialog>
+
 <!-- small prompt -->
 <dialog class="sheet" id="askSheet"><form id="askForm" method="dialog"><div class="grab"></div>
   <div class="sheet-head"><h2 id="askHeading"></h2><button type="button" class="x" data-close>Cancel</button></div>

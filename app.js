@@ -2,11 +2,11 @@ import {createStore} from './store.js';
 import {firebaseConfig} from './config.js';
 
 /* ───────── helpers ───────── */
-const BUILD='b1798829172';
+const BUILD='b1798829826';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const E=(tag,attrs={},...kids)=>{const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs||{})){if(k==='class')e.className=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(v!==false&&v!=null)e.setAttribute(k,v===true?'':v)}for(const k of kids.flat())if(k!=null&&k!==false)e.append(k.nodeType?k:document.createTextNode(String(k)));return e};
 const SVG=p=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.innerHTML=p;return s};
-const ICON={today:'<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>',upcoming:'<rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/>',focus:'<path d="M13 3 5 13h6l-1 8 8-10h-6z"/>',boards:'<rect x="3.5" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="16.5" y="4" width="4" height="7" rx="1.5"/>',log:'<path d="M5 4h11l3 3v13H5z"/><path d="M9 10h6M9 14h6M9 18h3"/>',later:'<rect x="3.5" y="4" width="17" height="5" rx="1.5"/><path d="M5 9v9.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V9M10 13h4"/>',recurring:'<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>'};
+const ICON={today:'<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>',upcoming:'<rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/>',focus:'<path d="M13 3 5 13h6l-1 8 8-10h-6z"/>',boards:'<rect x="3.5" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="16.5" y="4" width="4" height="7" rx="1.5"/>',log:'<path d="M5 4h11l3 3v13H5z"/><path d="M9 10h6M9 14h6M9 18h3"/>',later:'<rect x="3.5" y="4" width="17" height="5" rx="1.5"/><path d="M5 9v9.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V9M10 13h4"/>',money:'<rect x="3" y="6" width="18" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.6"/><path d="M6.5 9.5v5M17.5 9.5v5"/>',recurring:'<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>'};
 const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const STATUSES=['Not started','Live','Behind','Blocked','Done'],PRIOS=['Low','Medium','High','Critical'],PRANK={Critical:0,High:1,Medium:2,Low:3};
 const EFF=[{k:'easy',name:'Easy',time:'~10 min'},{k:'medium',name:'Medium',time:'~1 hour'},{k:'big',name:'Big',time:'3 hours +'}];
@@ -25,7 +25,7 @@ const short=s=>{s=String(s);return s.length>34?s.slice(0,32)+'…':s};
 const when=ms=>{if(!ms)return'';const d=new Date(ms),ds=localDate(d),n=daysUntil(ds);return(n===0?'Today':n===-1?'Yesterday':prettyDate(ds))+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
 
 /* ───────── state ───────── */
-const S={lists:new Map(),tasks:new Map(),rules:new Map(),activity:new Map(),server:{},pending:{},loaded:false};
+const S={lists:new Map(),tasks:new Map(),rules:new Map(),activity:new Map(),claims:new Map(),server:{},pending:{},loaded:false};
 const UI={fmode:(()=>{try{return localStorage.getItem('stacks-fmode')||'matrix'}catch(e){return'matrix'}})(),density:(()=>{try{return localStorage.getItem('stacks-density')||'simple'}catch(e){return'simple'}})(),view:'today',todaySeg:'today',boardSel:null,focus:null,query:'',doneOpen:{},showAllUnsized:false};
 let store=null,user=null,renderQ=false,undoFn=null,toastT=0,suppressClick=0;
 const isDesk=()=>matchMedia('(min-width:900px)').matches;
@@ -339,7 +339,7 @@ function viewBoards(){return isDesk()?viewKanban():viewBoardsMobile()}
 function viewBoardsMobile(){
   const all=[inbox(),...boards()].filter(Boolean);
   if(!UI.boardSel||!all.some(l=>l.id===UI.boardSel))UI.boardSel=(boards()[0]||all[0])?.id||null;
-  const bar=E('div',{class:'board-bar'},all.map(l=>{const isLoose=l===inbox(),n=boardStats(l).open.length;return E('button',{class:'bchip'+(l.id===UI.boardSel?' on':''),onclick:e=>{UI.boardSel=l.id;schedule()}},isLoose?null:E('span',{class:'bdot st-'+String(l.status||'Not started').replace(' ','')}),isLoose?'Loose':l.name,E('b',{},n))}),E('button',{class:'bchip add',onclick:newBoard},'＋ Board'),E('button',{class:'bchip add',onclick:()=>go('recurring')},'↻ Recurring'),laterTasks().length?E('button',{class:'bchip add',onclick:()=>go('later')},'🗂 Later ',E('b',{},laterTasks().length)):null);
+  const bar=E('div',{class:'board-bar'},all.map(l=>{const isLoose=l===inbox(),n=boardStats(l).open.length;return E('button',{class:'bchip'+(l.id===UI.boardSel?' on':''),onclick:e=>{UI.boardSel=l.id;schedule()}},isLoose?null:E('span',{class:'bdot st-'+String(l.status||'Not started').replace(' ','')}),isLoose?'Loose':l.name,E('b',{},n))}),E('button',{class:'bchip add',onclick:newBoard},'＋ Board'),E('button',{class:'bchip add',onclick:()=>go('recurring')},'↻ Recurring'),laterTasks().length?E('button',{class:'bchip add',onclick:()=>go('later')},'🗂 Later ',E('b',{},laterTasks().length)):null,E('button',{class:'bchip add',onclick:()=>go('money')},'💶 Money back ',liveClaims().length?E('b',{},liveClaims().length):null));
   const l=all.find(x=>x.id===UI.boardSel);if(!l)return[bar,emptyState('▦','No boards yet.')];
   const isLoose=l===inbox(),st=boardStats(l),cur=l.status||'Not started';
   const head=E('div',{class:'board-card'},E('h2',{class:'board-name'},isLoose?'Loose tasks':l.name),
@@ -394,18 +394,18 @@ function viewSearch(){
 }
 
 /* ───────── chrome ───────── */
-const NAV=[['today','Today'],['upcoming','Upcoming'],['focus','Focus'],['boards','Boards'],['log','Log'],['recurring','Recurring'],['later','Later']];
-const TITLES={today:'Today',upcoming:'Upcoming',focus:'Focus',boards:'Boards',log:'Log',recurring:'Recurring',later:'Later'};
+const NAV=[['today','Today'],['upcoming','Upcoming'],['focus','Focus'],['boards','Boards'],['log','Log'],['recurring','Recurring'],['later','Later'],['money','Money back']];
+const TITLES={today:'Today',upcoming:'Upcoming',focus:'Focus',boards:'Boards',log:'Log',recurring:'Recurring',later:'Later',money:'Money back'};
 function go(v){if(v===UI.view&&!UI.query)return;const swap=()=>{UI.view=v;if(v==='upcoming'||v==='today')UI.todaySeg=v;UI.enter=true;render();$('.main')?.scrollTo?.({top:0});window.scrollTo({top:0})};
   if(document.startViewTransition&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.startViewTransition(swap);else swap()}
 function renderNav(){
-  const today=localDate(),open=openTasks(),cnt={today:open.filter(t=>t.dueDate&&t.dueDate<=today).length,upcoming:open.filter(t=>t.dueDate>today).length,focus:open.filter(t=>t.dueDate&&t.dueDate<=today).length,boards:'',log:'',recurring:S.rules.size||'',later:laterTasks().length||''};
+  const today=localDate(),open=openTasks(),cnt={today:open.filter(t=>t.dueDate&&t.dueDate<=today).length,upcoming:open.filter(t=>t.dueDate>today).length,focus:open.filter(t=>t.dueDate&&t.dueDate<=today).length,boards:'',log:'',recurring:S.rules.size||'',later:laterTasks().length||'',money:liveClaims().length||''};
   $('#sideNav').replaceChildren(...NAV.map(([k,l])=>E('button',{class:'navi'+(UI.view===k&&!UI.query?' on':''),onclick:()=>go(k)},SVG(ICON[k]),l,cnt[k]?E('b',{},cnt[k]):null)),
     E('div',{class:'navsub'},'Boards'),...[inbox(),...boards()].filter(Boolean).map(l=>E('button',{class:'navi sm',onclick:()=>{go('boards');UI.boardSel=l.id;setTimeout(()=>document.getElementById('col-'+l.id)?.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'}),60)}},l===inbox()?E('span',{class:'bdot'}):E('span',{class:'bdot st-'+String(l.status||'Not started').replace(' ','')}),l===inbox()?'Loose':l.name,E('b',{},boardStats(l).open.length||''))));
   const tabs=[['today','Today','today'],['focus','Focus','focus'],null,['boards','Boards','boards'],['log','Log','log']];
-  $('#tabbar').replaceChildren(...tabs.map(x=>x?E('button',{class:'tab'+((UI.view===x[0]||(x[0]==='today'&&UI.view==='upcoming')||(x[0]==='boards'&&(UI.view==='recurring'||UI.view==='later')))?' on':''),onclick:()=>go(x[0]==='today'?UI.todaySeg:x[0])},SVG(ICON[x[2]]),x[1]):E('button',{class:'fab',id:'fab','aria-label':'Add task (hold for details)',onclick:()=>{if(Date.now()-(UI.fabHeld||0)>600)fab()},oncontextmenu:e=>e.preventDefault(),onpointerdown:()=>{clearTimeout(UI.fabT);UI.fabT=setTimeout(()=>{UI.fabHeld=Date.now();openTask('')},500)},onpointerup:()=>clearTimeout(UI.fabT),onpointerleave:()=>clearTimeout(UI.fabT)},'+')));
+  $('#tabbar').replaceChildren(...tabs.map(x=>x?E('button',{class:'tab'+((UI.view===x[0]||(x[0]==='today'&&UI.view==='upcoming')||(x[0]==='boards'&&(UI.view==='recurring'||UI.view==='later'||UI.view==='money')))?' on':''),onclick:()=>go(x[0]==='today'?UI.todaySeg:x[0])},SVG(ICON[x[2]]),x[1]):E('button',{class:'fab',id:'fab','aria-label':'Add task (hold for details)',onclick:()=>{if(Date.now()-(UI.fabHeld||0)>600)fab()},oncontextmenu:e=>e.preventDefault(),onpointerdown:()=>{clearTimeout(UI.fabT);UI.fabT=setTimeout(()=>{UI.fabHeld=Date.now();openTask('')},500)},onpointerup:()=>clearTimeout(UI.fabT),onpointerleave:()=>clearTimeout(UI.fabT)},'+')));
 }
-function fab(){if(UI.view==='log')return openLog();if(UI.view==='recurring')return openRule();const l=UI.view==='boards'&&UI.boardSel&&UI.boardSel!==inbox()?.id?S.lists.get(UI.boardSel):null;openQuick(l?l.name:'',UI.view==='focus'&&UI.focus?UI.focus:'')}
+function fab(){if(UI.view==='log')return openLog();if(UI.view==='money')return openClaim();if(UI.view==='recurring')return openRule();const l=UI.view==='boards'&&UI.boardSel&&UI.boardSel!==inbox()?.id?S.lists.get(UI.boardSel):null;openQuick(l?l.name:'',UI.view==='focus'&&UI.focus?UI.focus:'')}
 function render(){
   if(!store||!user)return;
   const d=new Date();$('#eyebrow').textContent=WD[d.getDay()]+' '+d.getDate()+' '+MO[d.getMonth()];
@@ -413,7 +413,7 @@ function render(){
   const seg=$('#seg');seg.hidden=isDesk()||UI.query||!(UI.view==='today'||UI.view==='upcoming');
   if(!seg.hidden)seg.replaceChildren(E('div',{class:'seg'},[['today','Today'],['upcoming','Upcoming']].map(([k,l])=>E('button',{class:UI.view===k?'on':'',onclick:()=>go(k)},l))));
   renderNav();
-  const v=UI.query?viewSearch():{today:viewToday,upcoming:viewUpcoming,focus:viewFocus,boards:viewBoards,log:viewLog,recurring:viewRecurring,later:viewLater}[UI.view]();
+  const v=UI.query?viewSearch():{today:viewToday,upcoming:viewUpcoming,focus:viewFocus,boards:viewBoards,log:viewLog,recurring:viewRecurring,later:viewLater,money:viewMoney}[UI.view]();
   const sx=$('#kanban')?.scrollLeft,vw=$('#view');vw.replaceChildren(...v.filter(Boolean));
   if(UI.enter||!UI.painted){UI.enter=false;UI.painted=true;vw.classList.remove('enter');void vw.offsetWidth;vw.classList.add('enter');[...vw.children].forEach((c,i)=>c.style.setProperty('--i',Math.min(i,8)))}if(sx&&$('#kanban'))$('#kanban').scrollLeft=sx;
   if($('#taskSheet').open)paintTaskLive();
@@ -559,8 +559,58 @@ function openSettings(){$('#setAcct').textContent=user?.email||'';$('#setSync').
 $('#settingsBtn').onclick=openSettings;$('#settingsBtn2').onclick=openSettings;
 $('#signOut').onclick=async()=>{$('#setSheet').close();await store.signOut();location.reload()};
 $('#exportBtn').onclick=async()=>{const data={v:1,exportedAt:Date.now(),lists:[...S.lists.values()],tasks:[...S.tasks.values()],activity:[...S.activity.values()],rules:[...S.rules.values()]};try{await navigator.clipboard.writeText(JSON.stringify(data));toast('Copied '+data.tasks.length+' tasks as JSON')}catch(e){toast('Could not copy')}};
+
+/* ───────── money back (chargebacks & refunds) ───────── */
+const CST=['Open','Waiting','Recovered','Lost'];
+const liveClaims=()=>[...S.claims.values()].filter(c=>c.status==='Open'||c.status==='Waiting');
+const eur=n=>new Intl.NumberFormat('en-IE',{style:'currency',currency:'EUR',maximumFractionDigits:2}).format(+n||0);
+const cTs=c=>c.lastTs||c.updated||0;
+const cDays=c=>{const a=new Date(cTs(c));a.setHours(0,0,0,0);const n=new Date();n.setHours(0,0,0,0);return Math.round((n-a)/864e5)};
+let claimId='',claimSt='Open';
+function viewMoney(){
+  const all=[...S.claims.values()],live=liveClaims(),f=UI.cfilter||'Active',sb=UI.csort||'oldest';
+  const sum=a=>a.reduce((x,c)=>x+(+c.amount||0),0),stale=live.filter(c=>cDays(c)>=3).length;
+  const out=[E('div',{class:'ovc money-ov'},
+    E('div',{class:'mstats'},
+      E('div',{},E('div',{class:'ovk'},'Still to get back'),E('div',{class:'mbig'},eur(sum(live)))),
+      E('div',{},E('div',{class:'ovk'},'Recovered'),E('div',{class:'mbig win'},eur(sum(all.filter(c=>c.status==='Recovered'))))),
+      E('div',{},E('div',{class:'ovk'},'Open cases'),E('div',{class:'mbig'},live.length))),
+    live.length?E('p',{class:'hint',style:'margin:10px 0 0'},stale?stale+' case'+(stale>1?'s have':' has')+' had no action for 3+ days — nudge them.':'Every open case has had a nudge in the last 3 days. 👏'):null)];
+  out.push(E('div',{class:'mbar'},E('div',{class:'seg mseg'},['Active','All',...CST].map(k=>E('button',{class:f===k?'on':'',onclick:()=>{UI.cfilter=k;schedule()}},k))),
+    E('select',{class:'msort',onchange:e=>{UI.csort=e.target.value;schedule()}},[['oldest','Needs a nudge first'],['recent','Latest action first'],['high','Biggest amount'],['low','Smallest amount']].map(([k,l])=>E('option',{value:k,...(sb===k?{selected:true}:{})},l)))));
+  const cmp={recent:(a,b)=>cTs(b)-cTs(a),oldest:(a,b)=>cTs(a)-cTs(b),high:(a,b)=>(+b.amount||0)-(+a.amount||0),low:(a,b)=>(+a.amount||0)-(+b.amount||0)}[sb];
+  let v=all.slice().sort(cmp);v=f==='Active'?v.filter(c=>c.status==='Open'||c.status==='Waiting'):f==='All'?v:v.filter(c=>c.status===f);
+  out.push(E('div',{class:'section'},E('button',{class:'pill accent',style:'width:100%',onclick:()=>openClaim()},'＋ New case')));
+  if(!all.length){const msg=E('p',{class:'hint'},'Chargebacks, refunds, disputes — anything someone owes you back.');const inp=E('input',{type:'file',accept:'application/json,.json',hidden:true,onchange:e=>{const fl=e.target.files[0];if(fl)importData(fl,t=>msg.textContent=t)}});
+    out.push(E('div',{class:'ovc import-card'},E('div',{class:'imp-t'},'Bring over your chargebacks'),msg,inp,E('button',{class:'pill flame',onclick:()=>inp.click()},'Import chargebacks file')));return out}
+  if(!v.length){out.push(emptyState('💶','Nothing here.'));return out}
+  out.push(E('section',{class:'section mlist'},v.map(c=>{const d=cDays(c),isLive=c.status==='Open'||c.status==='Waiting';
+    return E('div',{class:'mcase'+(isLive?(d===0?' g':d>=3?' r':''):''),onclick:()=>openClaim(c.id)},
+      E('div',{class:'mrow'},E('span',{class:'mwho'},c.who||'—'),E('span',{class:'mamt'},eur(c.amount))),
+      E('div',{class:'mlast'},(c.lastAction||'No action yet')+' · '+(d===0?'today':d===1?'yesterday':d+' days ago')),
+      c.notes?E('div',{class:'mlast'},c.notes):null,
+      E('div',{class:'mfoot'},E('span',{class:'mpill s-'+c.status},c.status),isLive?E('button',{class:'mnudge',onclick:e=>{e.stopPropagation();nudgeClaim(c)}},'✓ Nudged today'):null))})));
+  return out;
+}
+function nudgeClaim(c){const prev={...c};const upd={lastTs:Date.now(),updated:Date.now()};S.claims.set(c.id,{...c,...upd});store.patch('claims',c.id,upd);schedule();toast('Marked as actioned today',()=>{S.claims.set(c.id,prev);const{id,...rest}=prev;store.put('claims',c.id,rest);schedule()})}
+function paintClaimSt(){$('#cSt').replaceChildren(...CST.map(k=>E('button',{type:'button',class:claimSt===k?'on':'',onclick:()=>{claimSt=k;paintClaimSt()}},k)))}
+function openClaim(id=''){
+  const c=id?S.claims.get(id):null;claimId=c?c.id:'';claimSt=c?c.status||'Open':'Open';const f=$('#claimForm').elements;
+  f.who.value=c?c.who||'':'';f.amount.value=c?c.amount||'':'';f.lastAction.value=c?c.lastAction||'':'';f.notes.value=c?c.notes||'':'';f.today.checked=false;
+  $('#claimHeading').textContent=c?'Edit case':'New case';$('#claimDel').hidden=!c;paintClaimSt();$('#claimSheet').showModal();
+}
+$('#claimForm').addEventListener('submit',e=>{e.preventDefault();const f=e.target.elements,who=f.who.value.trim();if(!who)return;
+  const prev=claimId?S.claims.get(claimId)||{}:{},act=f.lastAction.value.trim(),changed=!claimId||act!==(prev.lastAction||'')||f.today.checked;
+  const rec={who,amount:parseFloat(f.amount.value)||0,status:claimSt,lastAction:act,notes:f.notes.value.trim(),lastTs:changed?Date.now():cTs(prev)||Date.now(),updated:Date.now(),createdAt:prev.createdAt||Date.now()};
+  const id=claimId||'claim_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  S.claims.set(id,{id,...rec});store.put('claims',id,rec);$('#claimSheet').close();schedule();
+  if(rec.status==='Recovered'&&prev.status!=='Recovered')toast('💶 '+eur(rec.amount)+' back from '+who+'!')});
+$('#claimDel').onclick=()=>{const c=S.claims.get(claimId);if(!c)return;S.claims.delete(c.id);store.del('claims',c.id);$('#claimSheet').close();schedule();toast('Case deleted',()=>{const{id,...rest}=c;S.claims.set(id,c);store.put('claims',id,rest);schedule()})};
+
 async function importData(file,msg){
-  try{const d=JSON.parse(await file.text());if(d.v!==1||!Array.isArray(d.tasks))throw Error('Not a Stacks export');
+  try{const d=JSON.parse(await file.text());
+    if(d.v===1&&Array.isArray(d.claims)&&!Array.isArray(d.tasks)){await store.batch(d.claims.map(c=>{const{id,...rest}=c;return{t:'put',col:'claims',id,data:rest}}));msg('Imported '+d.claims.length+' cases.');toast('💶 '+d.claims.length+' cases imported');return}
+    if(d.v!==1||!Array.isArray(d.tasks))throw Error('Not a Stacks export');
     const cur=ensureInbox(),remap={};const ops=[];
     (d.lists||[]).forEach(l=>{if(l.inbox&&cur.id!==l.id){remap[l.id]=cur.id;return}const{id,...rest}=l;ops.push({t:'put',col:'lists',id,data:rest})});
     d.tasks.forEach(t=>{const{id,...rest}=t;if(remap[rest.listId])rest.listId=remap[rest.listId];ops.push({t:'put',col:'tasks',id,data:rest})});
@@ -602,7 +652,7 @@ document.addEventListener('keydown',e=>{
   if(e.metaKey||e.ctrlKey||e.altKey||document.querySelector('dialog[open]')||e.target.matches('input,textarea,select'))return;
   if(e.key==='n'||e.key==='N'){e.preventDefault();isDesk()?dq.focus():fab()}
   else if(e.key==='/'){e.preventDefault();$('#search').hidden=false;$('#search').focus()}
-  else if(/^[1-7]$/.test(e.key))go(NAV[+e.key-1][0]);
+  else if(/^[1-8]$/.test(e.key))go(NAV[+e.key-1][0]);
   else if(e.key==='d'||e.key==='D'){const i=DENS.findIndex(x=>x[0]===UI.density);setDensity(DENS[(i+1)%3][0]);toast('Cards: '+DENS[(i+1)%3][1])}
 });
 addEventListener('resize',()=>schedule());
