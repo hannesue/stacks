@@ -2,7 +2,7 @@ import {createStore} from './store.js';
 import {firebaseConfig} from './config.js';
 
 /* ───────── helpers ───────── */
-const BUILD='b1798828713';
+const BUILD='b1798828940';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const E=(tag,attrs={},...kids)=>{const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs||{})){if(k==='class')e.className=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(v!==false&&v!=null)e.setAttribute(k,v===true?'':v)}for(const k of kids.flat())if(k!=null&&k!==false)e.append(k.nodeType?k:document.createTextNode(String(k)));return e};
 const SVG=p=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.innerHTML=p;return s};
@@ -26,7 +26,7 @@ const when=ms=>{if(!ms)return'';const d=new Date(ms),ds=localDate(d),n=daysUntil
 
 /* ───────── state ───────── */
 const S={lists:new Map(),tasks:new Map(),rules:new Map(),activity:new Map(),server:{},pending:{},loaded:false};
-const UI={density:(()=>{try{return localStorage.getItem('stacks-density')||'simple'}catch(e){return'simple'}})(),view:'today',todaySeg:'today',boardSel:null,focus:null,query:'',doneOpen:{},showAllUnsized:false};
+const UI={fmode:(()=>{try{return localStorage.getItem('stacks-fmode')||'matrix'}catch(e){return'matrix'}})(),density:(()=>{try{return localStorage.getItem('stacks-density')||'simple'}catch(e){return'simple'}})(),view:'today',todaySeg:'today',boardSel:null,focus:null,query:'',doneOpen:{},showAllUnsized:false};
 let store=null,user=null,renderQ=false,undoFn=null,toastT=0,suppressClick=0;
 const isDesk=()=>matchMedia('(min-width:900px)').matches;
 
@@ -192,7 +192,7 @@ function wireCard(w,c,t,drag){
   c.addEventListener('pointerup',end);c.addEventListener('pointercancel',end);
   c.addEventListener('keydown',e=>{if(e.key==='Enter')openTask(t.id)});
 }
-function section(title,items,opts={}){if(!items.length&&!opts.always)return null;return E('section',{class:'section'+(opts.eff!==undefined?' dropzone':''),'data-eff':opts.eff},E('div',{class:'sec-head'+(opts.cls?' '+opts.cls:'')},E('span',{class:'sec-title'},title),E('span',{class:'sec-count'},items.length),opts.action||null),items.map(t=>card(t,opts)),!items.length&&opts.eff!==undefined?E('div',{class:'dropempty'},'Drop tasks here'):null)}
+function section(title,items,opts={}){if(!items.length&&!opts.always)return null;const dz=opts.drop!==undefined?opts.drop:(opts.eff!==undefined?'eff:'+opts.eff:undefined);return E('section',{class:'section'+(dz!==undefined?' dropzone':'')+(opts.sclass?' '+opts.sclass:''),'data-drop':dz},E('div',{class:'sec-head'+(opts.cls?' '+opts.cls:'')},E('span',{class:'sec-title'},title),E('span',{class:'sec-count'},items.length),opts.action||null),items.map(t=>card(t,opts)),!items.length&&dz!==undefined?E('div',{class:'dropempty'},opts.emptyText||'Drop tasks here'):null)}
 function ring(done,total){const r=28,C=2*Math.PI*r,p=total?done/total:1,s=SVG(`<circle class="track" cx="34" cy="34" r="${r}"/><circle class="fill" cx="34" cy="34" r="${r}" transform="rotate(-90 34 34)" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-p)}"/><text x="34" y="35">${Math.round(p*100)}%</text>`);s.setAttribute('viewBox','0 0 68 68');s.setAttribute('class','ring');return s}
 function emptyState(icon,text){return E('div',{class:'empty'},E('div',{class:'empty-big'},icon),text)}
 
@@ -265,24 +265,54 @@ function viewUpcoming(){
   const out=[...groups].map(([k,v])=>section(k,v));out.push(section('No date',open.filter(t=>!t.dueDate)));
   const r=out.filter(Boolean);return r.length?r:[emptyState('🗓','Nothing upcoming.')];
 }
+const important=t=>t.priority==='High'||t.priority==='Critical';
+const MX=[{k:'qw',name:'Quick wins',sub:'Important · quick',icon:'⚡'},{k:'bb',name:'Big rocks',sub:'Important · takes time',icon:'⛰'},{k:'fi',name:'Fill-ins',sub:'Less important · quick',icon:'☕'},{k:'lt',name:'Later / break down',sub:'Less important · takes time',icon:'🧩'}];
+const PR=[{k:'must',name:'Must do',sub:'High & critical'},{k:'should',name:'Should do',sub:'Medium'},{k:'could',name:'Could do',sub:'Low'}];
+const prioGroup=t=>important(t)?'must':t.priority==='Low'?'could':'should';
+function mxOf(t){if(!t.effort)return null;const q=t.effort==='easy';return important(t)?(q?'qw':'bb'):(q?'fi':'lt')}
+function applyZone(t,z){
+  const[kind,v]=z.split(':'),prev={effort:t.effort||'',priority:t.priority||'Medium'},p={};
+  const imp=()=>t.priority==='Critical'?'Critical':'High',unimp=()=>important(t)?'Medium':(t.priority||'Medium');
+  if(kind==='eff')p.effort=v;
+  else if(kind==='prio')p.priority=v==='must'?imp():v==='should'?'Medium':'Low';
+  else if(kind==='mx'){if(v==='qw'){p.priority=imp();p.effort='easy'}else if(v==='bb'){p.priority=imp();p.effort=t.effort==='medium'||t.effort==='big'?t.effort:'medium'}
+    else if(v==='fi'){p.priority=unimp();p.effort='easy'}else{p.priority=unimp();p.effort=t.effort==='medium'||t.effort==='big'?t.effort:'big'}}
+  if(Object.entries(p).every(([k,x])=>(t[k]||'')===(x||'')))return;
+  patchTask(t,p);const e=EFF.find(x=>x.k===(p.effort??t.effort));
+  const label=kind==='mx'?MX.find(x=>x.k===v).name:kind==='prio'?PR.find(x=>x.k===v).name:(e?e.name+' · '+e.time:'Not sized');
+  toast('Moved to '+label,()=>patchTask(S.tasks.get(t.id)||t,prev));
+}
 function viewFocus(){
-  const today=localDate(),open=openTasks().filter(t=>t.dueDate&&t.dueDate<=today),sized=open.filter(t=>EFF.some(e=>e.k===t.effort)),f=UI.focus;
-  const tiles=E('div',{class:'tiles'+(f?' f':'')},EFF.map(e=>E('button',{class:'tile '+e.k+(f===e.k?' on':''),'data-eff':e.k,onclick:()=>{if(Date.now()<suppressClick)return;UI.focus=UI.focus===e.k?null:e.k;schedule()}},E('i',{class:'edot '+e.k}),E('span',{class:'n'},open.filter(t=>t.effort===e.k).length),E('span',{},E('div',{class:'l'},e.name),E('div',{class:'t'},e.time)))));
-  const rank=(a,b)=>(PRANK[a.priority]??2)-(PRANK[b.priority]??2)||byDue(a,b)||(a.createdAt||0)-(b.createdAt||0);
-  const pool=open.filter(t=>!f||t.effort===f).sort((a,b)=>(a.effort?0:1)-(b.effort?0:1)||rank(a,b));
+  const today=localDate(),open=openTasks().filter(t=>t.dueDate&&t.dueDate<=today),mode=UI.fmode,f=UI.focus;
+  const rank=(a,b)=>(PRANK[a.priority]??2)-(PRANK[b.priority]??2)||({easy:0,medium:1,big:2}[a.effort]??3)-({easy:0,medium:1,big:2}[b.effort]??3)||byDue(a,b)||(a.createdAt||0)-(b.createdAt||0);
+  const out=[E('div',{class:'fseg-wrap'},E('div',{class:'seg fseg'},[['matrix','Matrix'],['size','By size'],['prio','By priority']].map(([k,l])=>E('button',{class:mode===k?'on':'',onclick:()=>{UI.fmode=k;UI.focus=null;try{localStorage.setItem('stacks-fmode',k)}catch(e){}UI.enter=true;schedule()}},l))))];
+  // next up: most important, then quickest
+  const pool=open.filter(t=>mode!=='size'||!f||t.effort===f).sort(rank);
   if(!pool.some(t=>t.id===UI.pick))UI.pick=pool[0]?.id;
-  const p=S.tasks.get(UI.pick),out=[tiles];
-  out.push(E('p',{class:'hint focus-hint'},open.length?(f?'Got '+EFF.find(e=>e.k===f).time.replace('~','')+'? Here’s what fits today.':open.length+' on today’s plate. Tap a block to see what fits the time you have.'):'Your plan for today is empty.'));
-  if(p){const e=EFF.find(x=>x.k===p.effort);out.push(E('div',{class:'next'},E('div',{class:'k'},'Next up'),E('h2',{},p.title),E('div',{class:'meta'},e?E('span',{class:'chip eff-'+e.k},e.name+' · '+e.time):null,E('span',{class:'chip'},listName(p.listId)),E('span',{class:'chip'},dueLabel(p.dueDate))),
-    E('div',{class:'actions'},E('button',{class:'pill accent',onclick:()=>setDone(p,true)},'Mark done'),pool.length>1?E('button',{class:'pill',onclick:()=>{const o=pool.filter(x=>x.id!==p.id);UI.pick=o[Math.floor(Math.random()*o.length)].id;schedule()}},'Shuffle'):null,E('button',{class:'pill',onclick:()=>openTask(p.id)},'Open'))))}
-  const secs=(f?EFF.filter(e=>e.k===f):EFF).map(e=>section(e.name+' · '+e.time,sized.filter(t=>t.effort===e.k).sort(rank),{showBoard:true,drag:true,eff:e.k,always:open.length>0})).filter(Boolean);
-  out.push(!f&&isDesk()?E('div',{class:'cols3'},secs):E('div',{},secs));
+  const p=S.tasks.get(UI.pick);
+  const nextCard=p?E('div',{class:'next'},E('div',{class:'k'},'Next up'),E('h2',{},p.title),E('div',{class:'meta'},EFF.find(x=>x.k===p.effort)?E('span',{class:'chip'},EFF.find(x=>x.k===p.effort).name):null,important(p)?E('span',{class:'chip red'},p.priority):null,E('span',{class:'chip'},listName(p.listId)),E('span',{class:'chip'},dueLabel(p.dueDate))),
+    E('div',{class:'actions'},E('button',{class:'pill accent',onclick:()=>setDone(p,true)},'Mark done'),pool.length>1?E('button',{class:'pill',onclick:()=>{const o=pool.filter(x=>x.id!==p.id);UI.pick=o[Math.floor(Math.random()*o.length)].id;schedule()}},'Shuffle'):null,E('button',{class:'pill',onclick:()=>openTask(p.id)},'Open'))):null;
+  const hint=txt=>E('p',{class:'hint focus-hint'},txt);
+  if(!open.length){out.push(hint('Your plan for today is empty.'));
+    const wins=openTasks().filter(t=>t.effort==='easy'||important(t)).sort(rank).slice(0,5);
+    if(wins.length)out.push(section('Pull something into today',wins,{pull:true}));else out.push(emptyState('✨','Nothing planned for today. Give a task today’s date and it shows up here.'));return out}
+  const dragTip=isDesk()?'Drag tasks between boxes to change them.':'Press and hold a task, then drag it to another box.';
+  if(mode==='matrix'){
+    out.push(hint(open.length+' on today’s plate · start top-left. '+dragTip));if(nextCard)out.push(nextCard);
+    const boxes=MX.map(m=>section(m.icon+'  '+m.name,open.filter(t=>mxOf(t)===m.k).sort(rank),{drop:'mx:'+m.k,always:true,drag:true,sclass:'mx mx-'+m.k,action:E('span',{class:'mx-sub'},m.sub),emptyText:'Nothing here'}));
+    out.push(E('div',{class:'matrix'},boxes));
+  }else if(mode==='prio'){
+    out.push(hint(open.length+' on today’s plate, most important first. '+dragTip));if(nextCard)out.push(nextCard);
+    const secs=PR.map(g=>section(g.name,open.filter(t=>prioGroup(t)===g.k).sort(rank),{drop:'prio:'+g.k,always:true,drag:true,action:E('span',{class:'mx-sub'},g.sub)}));
+    out.push(isDesk()?E('div',{class:'cols3'},secs):E('div',{},secs));
+  }else{
+    const tiles=E('div',{class:'tiles'+(f?' f':'')},EFF.map(e=>E('button',{class:'tile '+e.k+(f===e.k?' on':''),'data-drop':'eff:'+e.k,onclick:()=>{if(Date.now()<suppressClick)return;UI.focus=UI.focus===e.k?null:e.k;schedule()}},E('i',{class:'edot '+e.k}),E('span',{class:'n'},open.filter(t=>t.effort===e.k).length),E('span',{},E('div',{class:'l'},e.name),E('div',{class:'t'},e.time)))));
+    out.push(tiles,hint(f?'Got '+EFF.find(e=>e.k===f).time.replace('~','')+'? Here’s what fits today.':'Tap a block to see what fits the time you have. '+dragTip));if(nextCard)out.push(nextCard);
+    const secs=(f?EFF.filter(e=>e.k===f):EFF).map(e=>section(e.name+' · '+e.time,open.filter(t=>t.effort===e.k).sort(rank),{drag:true,drop:'eff:'+e.k,always:true}));
+    out.push(!f&&isDesk()?E('div',{class:'cols3'},secs):E('div',{},secs));
+  }
   const uns=open.filter(t=>!t.effort).sort(rank);
-  if(uns.length&&!f)out.push(section('How long will these take?',uns,{triage:true,drag:true,eff:''}));
-  if(open.length)out.splice(2,0,E('p',{class:'hint focus-hint dnd-hint'},isDesk()?'Drag tasks between Easy, Medium and Big to resize them.':'Press and hold a task, then drag it to Easy, Medium or Big.'));
-  if(!open.length||open.length<3){const wins=openTasks().filter(t=>!(t.dueDate&&t.dueDate<=today)&&t.effort==='easy').sort(rank).slice(0,5);
-    if(wins.length)out.push(section('Quick wins to pull into today',wins,{pull:true}));
-    else if(!open.length)out.push(emptyState('✨','Nothing planned for today. Give a task a date of today and it shows up here.'))}
+  if(uns.length&&!(mode==='size'&&f))out.push(section('How long will these take?',uns,{triage:true,drag:true,drop:'eff:'}));
   return out;
 }
 function boardStats(l){const own=liveTasks().filter(t=>t.listId===l.id),open=own.filter(t=>!t.done).sort(byDue),today=localDate();return{own,open,done:own.filter(t=>t.done).sort((a,b)=>(b.completedAt||0)-(a.completedAt||0)),overdue:open.filter(t=>t.dueDate&&t.dueDate<today).length,next:open.find(t=>t.dueDate)}}
@@ -374,18 +404,18 @@ function render(){
 /* ───────── desktop drag & drop ───────── */
 let drag=null;
 function startDrag(e,w,t,touch){
-  drag={t,w,x:e.clientX,y:e.clientY,on:false,ghost:null,target:undefined,before:null,mode:UI.view==='focus'?'effort':'list',touch};
+  drag={t,w,x:e.clientX,y:e.clientY,on:false,ghost:null,target:undefined,before:null,mode:UI.view==='focus'?'zone':'list',touch};
   if(touch){activateDrag();dragMove(e);document.addEventListener('touchmove',touchMove,{passive:false});document.addEventListener('touchend',dragEnd,{once:true});document.addEventListener('touchcancel',dragEnd,{once:true})}
   else{document.addEventListener('pointermove',dragMove);document.addEventListener('pointerup',dragEnd,{once:true})}
 }
 function touchMove(e){e.preventDefault();const p=e.touches[0];if(p)dragMove({clientX:p.clientX,clientY:p.clientY})}
-function activateDrag(){const d=drag;d.on=true;d.w.classList.add('dragging');const r=d.w.getBoundingClientRect();d.ghost=d.w.cloneNode(true);d.ghost.classList.add('ghost');d.ghost.style.width=r.width+'px';d.ox=d.x-r.left;d.oy=d.y-r.top;document.body.append(d.ghost);document.body.classList.add('is-dragging');$$('[data-eff]').forEach(x=>x.classList.add('can-drop'))}
+function activateDrag(){const d=drag;d.on=true;d.w.classList.add('dragging');const r=d.w.getBoundingClientRect();d.ghost=d.w.cloneNode(true);d.ghost.classList.add('ghost');d.ghost.style.width=r.width+'px';d.ox=d.x-r.left;d.oy=d.y-r.top;document.body.append(d.ghost);document.body.classList.add('is-dragging');$$('[data-drop]').forEach(x=>x.classList.add('can-drop'))}
 function clearDrop(){$$('.drop-line').forEach(x=>x.remove());$$('.drop').forEach(x=>x.classList.remove('drop'))}
 function dragMove(e){
   const d=drag;if(!d)return;if(!d.on){if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<6)return;activateDrag()}
   d.ghost.style.transform=`translate(${e.clientX-(d.ox||20)}px,${e.clientY-(d.oy||20)}px) rotate(1.5deg) scale(1.02)`;
   clearDrop();const hit=document.elementFromPoint(e.clientX,e.clientY);
-  if(d.mode==='effort'){const z=hit?.closest('[data-eff]');d.target=z?z.dataset.eff:undefined;if(z)z.classList.add('drop');
+  if(d.mode==='zone'){const z=hit?.closest('[data-drop]');d.target=z?z.dataset.drop:undefined;if(z)z.classList.add('drop');
     const vh=innerHeight;if(e.clientY>vh-80)scrollBy(0,12);else if(e.clientY<90)scrollBy(0,-12);const m=$('.main');if(m&&isDesk()){if(e.clientY>vh-80)m.scrollTop+=12;else if(e.clientY<90)m.scrollTop-=12}return}
   const col=hit?.closest('.col[data-list]');d.target=undefined;if(!col)return;
   const body=col.querySelector('.col-body'),cards=[...body.querySelectorAll(':scope > .swipe')].filter(x=>x!==d.w&&!S.tasks.get(x.dataset.id)?.done);
@@ -398,7 +428,7 @@ function dragEnd(){
   const d=drag;drag=null;document.removeEventListener('pointermove',dragMove);document.removeEventListener('touchmove',touchMove);if(!d)return;
   clearDrop();$$('.can-drop').forEach(x=>x.classList.remove('can-drop'));document.body.classList.remove('is-dragging');d.ghost?.remove();d.w.classList.remove('dragging');
   if(!d.on)return;suppressClick=Date.now()+350;const t=S.tasks.get(d.t.id)||d.t;
-  if(d.mode==='effort'){if(d.target!==undefined&&d.target!==(t.effort||'')){const prev=t.effort||'';patchTask(t,{effort:d.target});const e=EFF.find(x=>x.k===d.target);toast(e?'Sized as '+e.name+' · '+e.time:'Size cleared',()=>patchTask(S.tasks.get(t.id)||t,{effort:prev}))}return}
+  if(d.mode==='zone'){if(d.target!==undefined)applyZone(t,d.target);return}
   if(d.target)moveTask(t,d.target,d.before);
 }
 
