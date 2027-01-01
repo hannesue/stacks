@@ -2,7 +2,7 @@ import {createStore} from './store.js';
 import {firebaseConfig} from './config.js';
 
 /* ───────── helpers ───────── */
-const BUILD='b1798830095';
+const BUILD='b1798830486';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const E=(tag,attrs={},...kids)=>{const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs||{})){if(k==='class')e.className=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(v!==false&&v!=null)e.setAttribute(k,v===true?'':v)}for(const k of kids.flat())if(k!=null&&k!==false)e.append(k.nodeType?k:document.createTextNode(String(k)));return e};
 const SVG=p=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.innerHTML=p;return s};
@@ -26,7 +26,7 @@ const when=ms=>{if(!ms)return'';const d=new Date(ms),ds=localDate(d),n=daysUntil
 
 /* ───────── state ───────── */
 const S={lists:new Map(),tasks:new Map(),rules:new Map(),activity:new Map(),claims:new Map(),server:{},pending:{},loaded:false};
-const UI={bgroup:(()=>{try{return localStorage.getItem('stacks-bgroup')||'board'}catch(e){return 'board'}})(),fmode:(()=>{try{return localStorage.getItem('stacks-fmode')||'matrix'}catch(e){return'matrix'}})(),density:(()=>{try{return localStorage.getItem('stacks-density')||'simple'}catch(e){return'simple'}})(),view:'today',todaySeg:'today',boardSel:null,focus:null,query:'',doneOpen:{},showAllUnsized:false};
+const UI={bwhen:(()=>{try{return localStorage.getItem('stacks-bwhen')||'all'}catch(e){return 'all'}})(),bgroup:(()=>{try{return localStorage.getItem('stacks-bgroup')||'board'}catch(e){return 'board'}})(),fmode:(()=>{try{return localStorage.getItem('stacks-fmode')||'matrix'}catch(e){return'matrix'}})(),density:(()=>{try{return localStorage.getItem('stacks-density')||'simple'}catch(e){return'simple'}})(),view:'today',todaySeg:'today',boardSel:null,focus:null,query:'',doneOpen:{},showAllUnsized:false};
 let store=null,user=null,renderQ=false,undoFn=null,toastT=0,suppressClick=0;
 const isDesk=()=>matchMedia('(min-width:900px)').matches;
 
@@ -336,46 +336,47 @@ function viewFocus(){
 }
 function boardStats(l){const own=liveTasks().filter(t=>t.listId===l.id),open=own.filter(t=>!t.done).sort(byDue),today=localDate();return{own,open,done:own.filter(t=>t.done).sort((a,b)=>(b.completedAt||0)-(a.completedAt||0)),overdue:open.filter(t=>t.dueDate&&t.dueDate<today).length,next:open.find(t=>t.dueDate)}}
 const hint=txt=>E('p',{class:'hint focus-hint'},txt);
+const WHEN=[['all','All'],['today','Today'],['tomorrow','Tomorrow'],['week','This week'],['nodate','No date']];
+function whenOk(t){const w=UI.bwhen||'all';if(w==='all')return true;const td=localDate(),d=t.dueDate||'';
+  if(w==='nodate')return !d;if(!d)return false;if(w==='today')return d<=td;if(w==='tomorrow')return d===addDays(td,1);
+  return d<=addDays(td,(7-new Date().getDay())%7)}
+function whenBar(){return E('div',{class:'whenbar'},WHEN.map(([k,l])=>E('button',{class:'wchip'+((UI.bwhen||'all')===k?' on':''),onclick:()=>{UI.bwhen=k;try{localStorage.setItem('stacks-bwhen',k)}catch(e){}schedule()}},l)))}
 const BG=[['board','Boards'],['prio','Priority'],['size','Size']];
 function groupSwitch(){return E('div',{class:'fseg-wrap bgroup'},E('div',{class:'seg fseg'},BG.map(([k,l])=>E('button',{class:(UI.bgroup||'board')===k?'on':'',onclick:()=>{UI.bgroup=k;try{localStorage.setItem('stacks-bgroup',k)}catch(e){}UI.enter=true;schedule()}},l))))}
-function viewBoards(){const g=UI.bgroup||'board';if(g!=='board')return[groupSwitch(),...viewGrouped(g)];const v=isDesk()?viewKanban():viewBoardsMobile();return[groupSwitch(),...(Array.isArray(v)?v:[v])]}
+function viewBoards(){const g=UI.bgroup||'board',top=E('div',{class:'btop'},groupSwitch(),whenBar());if(g!=='board')return[top,...viewGrouped(g)];const v=isDesk()?viewKanban():viewBoardsMobile();return[top,...(Array.isArray(v)?v:[v])]}
 function viewGrouped(g){
-  const open=openTasks(),rank=(a,b)=>byDue(a,b);
+  const open=openTasks().filter(whenOk),rank=(a,b)=>byDue(a,b);
   const tip=isDesk()?'Drag a task to another column to change its '+(g==='prio'?'priority':'size')+'.':'Press and hold a task, then drag it to another group.';
   const groups=g==='prio'?PR.map(x=>({drop:'prio:'+x.k,title:x.name,sub:x.sub,sclass:'pc-'+x.pc,items:open.filter(t=>prioGroup(t)===x.k)}))
     :[...EFF.map(e=>({drop:'eff:'+e.k,title:e.name,sub:e.time,sclass:'eg-'+e.k,items:open.filter(t=>t.effort===e.k)})),{drop:'eff:',title:'Not sized',sub:'How long?',sclass:'eg-none',items:open.filter(t=>!t.effort)}];
   const secs=groups.map(x=>section(x.title,x.items.sort(rank),{drop:x.drop,always:true,drag:true,showBoard:true,sclass:x.sclass+(isDesk()?' gcol':''),action:E('span',{class:'mx-sub'},x.sub)}));
-  return[hint(open.length+' open tasks across all boards. '+tip),isDesk()?E('div',{class:'gboard g'+groups.length},secs):E('div',{},secs)];
+  return[hint(open.length+' '+((UI.bwhen||'all')==='all'?'open tasks':WHEN.find(x=>x[0]===UI.bwhen)[1].toLowerCase()+' tasks')+' across all boards. '+tip),isDesk()?E('div',{class:'gboard g'+groups.length},secs):E('div',{},secs)];
 }
 function viewBoardsMobile(){
   const all=[inbox(),...boards()].filter(Boolean);
-  if(!UI.boardSel||!all.some(l=>l.id===UI.boardSel))UI.boardSel=(boards()[0]||all[0])?.id||null;
-  const bar=E('div',{class:'board-bar'},all.map(l=>{const isLoose=l===inbox(),n=boardStats(l).open.length;return E('button',{class:'bchip'+(l.id===UI.boardSel?' on':''),'data-drop':'list:'+l.id,onclick:e=>{if(Date.now()<suppressClick)return;UI.boardSel=l.id;schedule()}},isLoose?null:E('span',{class:'bdot st-'+String(l.status||'Not started').replace(' ','')}),isLoose?'Loose':l.name,E('b',{},n))}),E('button',{class:'bchip add',onclick:newBoard},'＋ Board'),E('button',{class:'bchip add',onclick:()=>go('recurring')},'↻ Recurring'),laterTasks().length?E('button',{class:'bchip add',onclick:()=>go('later')},'🗂 Later ',E('b',{},laterTasks().length)):null,E('button',{class:'bchip add',onclick:()=>go('money')},'💶 Money back ',liveClaims().length?E('b',{},liveClaims().length):null));
-  const l=all.find(x=>x.id===UI.boardSel);if(!l)return[bar,emptyState('▦','No boards yet.')];
-  const isLoose=l===inbox(),st=boardStats(l),cur=l.status||'Not started';
-  const head=E('div',{class:'board-card'},E('h2',{class:'board-name'},isLoose?'Loose tasks':l.name),
-    E('div',{class:'stats'},E('div',{class:'stat'},E('b',{},st.open.length),E('span',{},'open')),E('div',{class:'stat'},E('b',{style:st.overdue?'color:var(--red)':''},st.overdue),E('span',{},'overdue')),E('div',{class:'stat'},E('b',{style:'font-size:15px;line-height:24px'},st.next?dueLabel(st.next.dueDate):'—'),E('span',{},'next due'))),
-    isLoose?null:E('div',{class:'seg'},STATUSES.map(s=>E('button',{class:cur===s?'on':'',onclick:()=>{if(s!==cur)setStatus(l,s)}},s))),
-    E('div',{class:'actions'},E('button',{class:'pill accent',onclick:()=>openQuick(isLoose?'':l.name)},'＋ Add here'),isLoose?null:E('button',{class:'pill',onclick:()=>renameBoard(l)},'Rename'),isLoose?null:E('button',{class:'pill',onclick:()=>archiveBoard(l)},'Archive')));
-  const out=[bar,head,st.open.length?E('section',{class:'section'},E('p',{class:'hint',style:'margin:0 4px 8px'},'Press and hold a task, then drop it on another board above.'),st.open.sort(byPos).map(t=>card(t,{showBoard:false,drag:true}))):emptyState('🗂','No open tasks here.')];
-  if(st.done.length){const o=UI.doneOpen[l.id];out.push(E('section',{class:'section'},E('button',{class:'fold',onclick:()=>{UI.doneOpen[l.id]=!o;schedule()}},(o?'▾ ':'▸ ')+'Done ('+st.done.length+')'),o?st.done.map(t=>card(t,{showBoard:false})):null))}
-  return out;
+  const bar=E('div',{class:'board-bar'},all.map(l=>{const isLoose=l===inbox(),n=boardStats(l).open.filter(whenOk).length;return E('button',{class:'bchip','data-drop':'list:'+l.id,onclick:()=>{if(Date.now()<suppressClick)return;document.getElementById('bsec-'+l.id)?.scrollIntoView({behavior:'smooth',block:'start'})}},isLoose?null:E('span',{class:'bdot st-'+String(l.status||'Not started').replace(' ','')}),isLoose?'Loose':l.name,E('b',{},n))}),E('button',{class:'bchip add',onclick:newBoard},'＋ Board'),E('button',{class:'bchip add',onclick:()=>go('recurring')},'↻ Recurring'),laterTasks().length?E('button',{class:'bchip add',onclick:()=>go('later')},'🗂 Later ',E('b',{},laterTasks().length)):null,E('button',{class:'bchip add',onclick:()=>go('money')},'💶 Money back ',liveClaims().length?E('b',{},liveClaims().length):null));
+  if(!all.length)return[bar,emptyState('▦','No boards yet.')];
+  const fil=(UI.bwhen||'all')!=='all';
+  const secs=all.map(l=>{const isLoose=l===inbox(),items=boardStats(l).open.filter(whenOk).sort(byPos);
+    const act=E('span',{class:'bacts'},isLoose?null:E('span',{class:'bstat st-'+String(l.status||'Not started').replace(' ','')},l.status||'Not started'),E('button',{class:'bact',onclick:()=>openQuick(isLoose?'':l.name)},'＋'),isLoose?null:E('button',{class:'bact',onclick:e=>boardMenu(e,l)},'⋯'));
+    const sec=section(isLoose?'Loose':l.name,items,{drop:'list:'+l.id,always:true,drag:true,showBoard:false,sclass:'bsec',action:act,emptyText:fil?'Nothing here':'Drop tasks here'});sec.id='bsec-'+l.id;return sec});
+  return[bar,E('p',{class:'hint',style:'margin:0 22px 8px'},'Press and hold a task, then drag it to another board.'),...secs];
 }
 function viewKanban(){
   const all=[inbox(),...boards()].filter(Boolean);
   const cols=all.map(l=>{
-    const isLoose=l===inbox(),st=boardStats(l),cur=l.status||'Not started',o=UI.doneOpen[l.id];
+    const isLoose=l===inbox(),st0=boardStats(l),fil=(UI.bwhen||'all')!=='all',st={...st0,open:st0.open.filter(whenOk),done:fil?[]:st0.done},cur=l.status||'Not started',o=UI.doneOpen[l.id];
     const sel=isLoose?null:E('select',{class:'st-'+cur.replace(' ',''),'aria-label':'Status',onchange:e=>setStatus(l,e.target.value)},STATUSES.map(s=>E('option',{selected:s===cur},s)));
     const menu=isLoose?null:E('button',{class:'menu',title:'Board options',onclick:e=>boardMenu(e,l)},'⋯');
     const add=E('form',{class:'col-add',onsubmit:e=>{e.preventDefault();const i=e.target.querySelector('input'),v=i.value.trim();if(v){addFromQuick(v,{listId:l.id});i.value=''}}},E('input',{placeholder:'＋ Add a task',autocomplete:'off'}));
-    const body=E('div',{class:'col-body','data-list':l.id},st.open.sort(byPos).map(t=>card(t,{showBoard:false,drag:true})),st.done.length?E('button',{class:'fold',onclick:()=>{UI.doneOpen[l.id]=!o;schedule()}},(o?'▾ ':'▸ ')+'Done ('+st.done.length+')'):null,o?st.done.map(t=>card(t,{showBoard:false})):null);
+    const body=E('div',{class:'col-body','data-list':l.id},st.open.sort(byPos).map(t=>card(t,{showBoard:false,drag:true})),!st.open.length?E('div',{class:'dropempty'},fil?'Nothing here':'Drop tasks here'):null,st.done.length?E('button',{class:'fold',onclick:()=>{UI.doneOpen[l.id]=!o;schedule()}},(o?'▾ ':'▸ ')+'Done ('+st.done.length+')'):null,o?st.done.map(t=>card(t,{showBoard:false})):null);
     return E('section',{class:'col','data-list':l.id,id:'col-'+l.id},E('div',{class:'col-head'},E('h3',{title:isLoose?'':'Click to rename',onclick:()=>!isLoose&&renameBoard(l)},isLoose?'Loose':l.name),E('span',{class:'cnt'},st.open.length),
       E('div',{class:'col-meta'},sel,E('span',{},st.next?'Next '+dueLabel(st.next.dueDate).toLowerCase():'No due date'),menu)),body,add);
   });
   return[E('div',{class:'kanban',id:'kanban'},cols,E('button',{class:'col add-col',onclick:newBoard},'＋ New board'))];
 }
 function boardMenu(e,l){
-  const opts=[['Move left',()=>moveBoard(l,-1)],['Move right',()=>moveBoard(l,1)],['Rename',()=>renameBoard(l)],['Archive board',()=>archiveBoard(l)]];
+  const opts=[['Move '+(isDesk()?'left':'up'),()=>moveBoard(l,-1)],['Move '+(isDesk()?'right':'down'),()=>moveBoard(l,1)],['Rename',()=>renameBoard(l)],['Archive board',()=>archiveBoard(l)],...(isDesk()?[]:STATUSES.map(x=>[((l.status||'Not started')===x?'✓ ':'   ')+x,()=>setStatus(l,x)]))];
   $('#boardMenu')?.remove();const r=e.currentTarget.getBoundingClientRect();
   const m=E('div',{id:'boardMenu',style:`position:fixed;z-index:60;top:${r.bottom+4}px;left:${Math.min(r.left,innerWidth-180)}px;width:170px;padding:5px;border-radius:12px;background:var(--panel);box-shadow:0 12px 30px #0003;border:1px solid var(--line)`},opts.map(([t,f])=>E('button',{style:'display:block;width:100%;text-align:left;padding:8px 10px;border-radius:8px;font-weight:600;font-size:14px',onclick:()=>{m.remove();f()}},t)));
   document.body.append(m);setTimeout(()=>document.addEventListener('click',()=>m.remove(),{once:true}),0);

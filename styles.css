@@ -507,3 +507,23 @@ section.pc-high>.sec-head .sec-title::before{background:var(--p-high)}section.pc
 section.eg-easy>.sec-head .sec-title::before,section.eg-medium>.sec-head .sec-title::before,section.eg-big>.sec-head .sec-title::before,section.eg-none>.sec-head .sec-title::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;vertical-align:1px}
 section.eg-easy>.sec-head .sec-title::before{background:var(--easy)}section.eg-medium>.sec-head .sec-title::before{background:var(--medium)}section.eg-big>.sec-head .sec-title::before{background:var(--big)}section.eg-none>.sec-head .sec-title::before{background:transparent;border:1.5px dashed var(--faint)}
 .bchip.can-drop{outline:1.5px dashed color-mix(in srgb,#635bff 45%,transparent);outline-offset:1px}.bchip.drop{background:#635bff;color:#fff;transform:scale(1.06)}
+
+/* boards: time filter + everything on one page */
+.btop{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:12px}.btop .bgroup{margin:0}
+.whenbar{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:0 18px}.whenbar::-webkit-scrollbar{display:none}
+@media(min-width:900px){.btop{padding-right:28px}.whenbar{padding:0}}
+.wchip{flex:none;border:0;font:inherit;font-size:13px;font-weight:550;padding:7px 13px;border-radius:99px;background:var(--panel);color:var(--muted);box-shadow:var(--shadow);cursor:pointer;transition:background .2s,color .2s}
+.wchip.on{background:#635bff;color:#fff}
+@media(min-width:900px){
+  .kanban{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));align-items:start;overflow:visible;min-height:0;gap:14px}
+  .col{width:auto!important;max-height:none!important}
+  .col-body{overflow:visible}
+  .col.add-col{min-height:64px}
+}
+.bsec .sec-head{align-items:center}.bacts{margin-left:auto;display:flex;gap:6px;align-items:center}
+.bact{border:0;background:var(--panel);box-shadow:var(--shadow);width:30px;height:30px;border-radius:50%;font-size:16px;color:var(--ink);cursor:pointer}
+.bstat{font-size:11.5px;font-weight:600;color:var(--muted);padding:3px 8px;border-radius:99px;background:var(--panel2)}
+.bstat.st-Live{color:#248a3d}.bstat.st-Behind{color:#b26b00}.bstat.st-Blocked{color:var(--p-high)}
+.bsec{scroll-margin-top:80px}
+.btop .fseg-wrap{margin:2px 18px 0;flex:1 1 100%}.btop .fseg{max-width:none}
+@media(min-width:900px){.btop .fseg-wrap{margin:2px 0 0 28px;flex:0 0 330px}}
