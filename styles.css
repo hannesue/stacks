@@ -370,3 +370,5 @@ button:active,.tile:active,.pill:active,.btn:active{transform:scale(.97)}
 .tick.pop{animation:pop .35s var(--ease)}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.22s}
 .toast{transition:.35s var(--ease)}
+.triage button{transition:background-color .2s}.triage button:hover{background:color-mix(in srgb,var(--hi) 15%,var(--panel2))}
+.toast button{color:#ffb74d}
