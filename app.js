@@ -2,6 +2,7 @@ import {createStore} from './store.js';
 import {firebaseConfig} from './config.js';
 
 /* ───────── helpers ───────── */
+const BUILD='b1798828713';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const E=(tag,attrs={},...kids)=>{const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs||{})){if(k==='class')e.className=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(v!==false&&v!=null)e.setAttribute(k,v===true?'':v)}for(const k of kids.flat())if(k!=null&&k!==false)e.append(k.nodeType?k:document.createTextNode(String(k)));return e};
 const SVG=p=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.innerHTML=p;return s};
@@ -556,7 +557,9 @@ document.addEventListener('keydown',e=>{
   else if(e.key==='d'||e.key==='D'){const i=DENS.findIndex(x=>x[0]===UI.density);setDensity(DENS[(i+1)%3][0]);toast('Cards: '+DENS[(i+1)%3][1])}
 });
 addEventListener('resize',()=>schedule());
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){schedule();runRecurring()}});
+async function checkUpdate(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const v=await r.json();if(v.build&&v.build!==BUILD&&!document.querySelector('dialog[open]')){toast('Updating to the newest version…');setTimeout(()=>location.reload(),700)}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){schedule();runRecurring();checkUpdate()}});
+addEventListener('focus',checkUpdate);setInterval(checkUpdate,5*60000);setTimeout(checkUpdate,3000);
 
 /* ───────── boot ───────── */
 sheetSetup();applyTheme();
