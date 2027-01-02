@@ -527,3 +527,5 @@ section.eg-easy>.sec-head .sec-title::before{background:var(--easy)}section.eg-m
 .bsec{scroll-margin-top:80px}
 .btop .fseg-wrap{margin:2px 18px 0;flex:1 1 100%}.btop .fseg{max-width:none}
 @media(min-width:900px){.btop .fseg-wrap{margin:2px 0 0 28px;flex:0 0 330px}}
+
+.tzsel{width:100%;font:inherit;font-size:15px;color:var(--ink);background:var(--panel2);border:0;border-radius:12px;padding:11px 12px}

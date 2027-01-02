@@ -2,7 +2,7 @@ import {createStore} from './store.js';
 import {firebaseConfig} from './config.js';
 
 /* ───────── helpers ───────── */
-const BUILD='b1798830486';
+const BUILD='b1798850312';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const E=(tag,attrs={},...kids)=>{const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs||{})){if(k==='class')e.className=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(v!==false&&v!=null)e.setAttribute(k,v===true?'':v)}for(const k of kids.flat())if(k!=null&&k!==false)e.append(k.nodeType?k:document.createTextNode(String(k)));return e};
 const SVG=p=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.innerHTML=p;return s};
@@ -11,7 +11,12 @@ const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const STATUSES=['Not started','Live','Behind','Blocked','Done'],PRIOS=['Low','Medium','High','Critical'],PRANK={Critical:0,High:1,Medium:2,Low:3};
 const EFF=[{k:'easy',name:'Easy',time:'~10 min'},{k:'medium',name:'Medium',time:'~1 hour'},{k:'big',name:'Big',time:'3 hours +'}];
 const WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],WDL=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],MO=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-function localDate(d=new Date()){const off=d.getTimezoneOffset();return new Date(d.getTime()-off*60000).toISOString().slice(0,10)}
+let APPTZ=(()=>{try{return localStorage.getItem('stacks-tz')||''}catch(e){return ''}})();
+const devTZ=()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'}catch(e){return 'UTC'}};
+const curTZ=()=>APPTZ||devTZ();
+function wall(ms=Date.now()){if(!APPTZ)return new Date(ms);try{return new Date(new Date(ms).toLocaleString('en-US',{timeZone:APPTZ}))}catch(e){return new Date(ms)}}
+function localDate(d=new Date()){const w=wall(d.getTime());return w.getFullYear()+'-'+String(w.getMonth()+1).padStart(2,'0')+'-'+String(w.getDate()).padStart(2,'0')}
+const dayStartMs=()=>{const w=wall();return Date.now()-((w.getHours()*60+w.getMinutes())*60+w.getSeconds())*1000-w.getMilliseconds()};
 function ord(s){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s||''));return m?Date.UTC(+m[1],+m[2]-1,+m[3])/864e5:null}
 function fromOrd(n){return new Date(n*864e5).toISOString().slice(0,10)}
 const addDays=(s,n)=>fromOrd(ord(s)+n);
@@ -22,7 +27,7 @@ function dueLabel(s){const n=daysUntil(s);if(n==null)return'';if(n<-1)return(-n)
 const nextWeekday=(wd,today=localDate())=>{let d=(wd-wdOf(today)+7)%7;if(d===0)d=7;return addDays(today,d)};
 const firstLink=v=>String(v||'').split(/\r?\n/).map(x=>x.trim()).find(x=>/^https?:\/\/\S+$/i.test(x))||'';
 const short=s=>{s=String(s);return s.length>34?s.slice(0,32)+'…':s};
-const when=ms=>{if(!ms)return'';const d=new Date(ms),ds=localDate(d),n=daysUntil(ds);return(n===0?'Today':n===-1?'Yesterday':prettyDate(ds))+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const when=ms=>{if(!ms)return'';const d=wall(ms),ds=localDate(new Date(ms)),n=daysUntil(ds);return(n===0?'Today':n===-1?'Yesterday':prettyDate(ds))+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
 
 /* ───────── state ───────── */
 const S={lists:new Map(),tasks:new Map(),rules:new Map(),activity:new Map(),claims:new Map(),server:{},pending:{},loaded:false};
@@ -93,7 +98,7 @@ function runRecurring(){
   if(!S.server.tasks||!S.server.rules||!S.server.lists)return;
   const keys=new Set([...S.tasks.values()].map(t=>t.externalKey).filter(Boolean)),now=new Date();
   for(const r of S.rules.values()){
-    if(!r.enabled||!r.title)continue;const tz=r.timezone||'Europe/Dublin',days=String(r.days||'').split(',').map(x=>x.trim());
+    if(!r.enabled||!r.title)continue;const tz=curTZ(),days=String(r.days||'').split(',').map(x=>x.trim());
     const minDate=r.createdAt?tzDate(new Date(r.createdAt),tz):r.lastRun?tzDate(new Date(r.lastRun),tz):tzDate(now,tz);
     for(let d=0;d<7;d++){
       const at=new Date(now.getTime()-d*864e5),date=tzDate(at,tz),wd=WDL[new Date(ord(date)*864e5).getUTCDay()];
@@ -235,12 +240,12 @@ function overview(done,total,left,overdue){
   return E('div',{class:'ov'},todayCard,weekCard);
 }
 function parkOld(){
-  const cut=new Date();cut.setHours(0,0,0,0);const list=openTasks().filter(t=>(t.createdAt||0)<cut.getTime());
+  const cut=dayStartMs();const list=openTasks().filter(t=>(t.createdAt||0)<cut);
   list.forEach(t=>patchTask(t,{later:true}));try{localStorage.setItem('stacks-parked','1')}catch(e){}
   toast(list.length+' tasks put aside in Later',()=>list.forEach(t=>patchTask(S.tasks.get(t.id)||t,{later:false})));
 }
 function parkCard(){
-  const cut=new Date();cut.setHours(0,0,0,0);const n=openTasks().filter(t=>(t.createdAt||0)<cut.getTime()).length;
+  const cut=dayStartMs();const n=openTasks().filter(t=>(t.createdAt||0)<cut).length;
   let seen=false;try{seen=localStorage.getItem('stacks-parked')==='1'}catch(e){}
   if(seen||n<8)return null;
   return E('div',{class:'ov one'},E('div',{class:'ovc'},E('div',{class:'ovk'},'Fresh start'),E('div',{class:'imp-t'},n+' older tasks came over from the old Stacks'),E('p',{class:'hint'},'Put them aside in “Later” and sort them when you have time. Today, Focus and your boards start clean.'),
@@ -285,7 +290,7 @@ function applyZone(t,z){
   toast('Moved to '+label,()=>patchTask(S.tasks.get(t.id)||t,prev));
 }
 function dayBar(open){
-  const now=new Date(),start=8,end=22,h=now.getHours()+now.getMinutes()/60,dayPct=Math.max(0,Math.min(100,(h-start)/(end-start)*100));
+  const now=wall(),start=8,end=22,h=now.getHours()+now.getMinutes()/60,dayPct=Math.max(0,Math.min(100,(h-start)/(end-start)*100));
   const today=localDate(),done=liveAll().filter(t=>t.done&&t.completedAt&&localDate(new Date(t.completedAt))===today).length,total=open.length+done,donePct=total?done/total*100:0;
   const left=Math.max(0,end-h),hrs=Math.floor(left),mins=Math.round((left-hrs)*60);
   let mood,cls='';
@@ -339,7 +344,7 @@ const hint=txt=>E('p',{class:'hint focus-hint'},txt);
 const WHEN=[['all','All'],['today','Today'],['tomorrow','Tomorrow'],['week','This week'],['nodate','No date']];
 function whenOk(t){const w=UI.bwhen||'all';if(w==='all')return true;const td=localDate(),d=t.dueDate||'';
   if(w==='nodate')return !d;if(!d)return false;if(w==='today')return d<=td;if(w==='tomorrow')return d===addDays(td,1);
-  return d<=addDays(td,(7-new Date().getDay())%7)}
+  return d<=addDays(td,(7-wall().getDay())%7)}
 function whenBar(){return E('div',{class:'whenbar'},WHEN.map(([k,l])=>E('button',{class:'wchip'+((UI.bwhen||'all')===k?' on':''),onclick:()=>{UI.bwhen=k;try{localStorage.setItem('stacks-bwhen',k)}catch(e){}schedule()}},l)))}
 const BG=[['board','Boards'],['prio','Priority'],['size','Size']];
 function groupSwitch(){return E('div',{class:'fseg-wrap bgroup'},E('div',{class:'seg fseg'},BG.map(([k,l])=>E('button',{class:(UI.bgroup||'board')===k?'on':'',onclick:()=>{UI.bgroup=k;try{localStorage.setItem('stacks-bgroup',k)}catch(e){}UI.enter=true;schedule()}},l))))}
@@ -420,7 +425,7 @@ function renderNav(){
 function fab(){if(UI.view==='log')return openLog();if(UI.view==='money')return openClaim();if(UI.view==='recurring')return openRule();const l=UI.view==='boards'&&UI.boardSel&&UI.boardSel!==inbox()?.id?S.lists.get(UI.boardSel):null;openQuick(l?l.name:'',UI.view==='focus'&&UI.focus?UI.focus:'')}
 function render(){
   if(!store||!user)return;
-  const d=new Date();$('#eyebrow').textContent=WD[d.getDay()]+' '+d.getDate()+' '+MO[d.getMonth()];
+  const d=wall();$('#eyebrow').textContent=WD[d.getDay()]+' '+d.getDate()+' '+MO[d.getMonth()];
   $('#title').textContent=UI.query?'Search':TITLES[UI.view];
   const seg=$('#seg');seg.hidden=isDesk()||UI.query||!(UI.view==='today'||UI.view==='upcoming');
   if(!seg.hidden)seg.replaceChildren(E('div',{class:'seg'},[['today','Today'],['upcoming','Upcoming']].map(([k,l])=>E('button',{class:UI.view===k?'on':'',onclick:()=>go(k)},l))));
@@ -549,7 +554,7 @@ $('#logDel').onclick=()=>{const id=$('#logForm').elements.id.value,a=S.activity.
 let ruleCad='Weekly',ruleDays=[];
 function openRule(ruleId=''){
   const r=S.rules.get(ruleId),f=$('#ruleForm');f.reset();f.elements.id.value=r?.id||'';f.elements.title.value=r?.title||'';f.elements.description.value=r?.description||'';f.elements.link.value=r?.link||'';f.elements.time.value=r?.time||'09:00';
-  ruleCad=r?.cadence||'Weekly';ruleDays=r?String(r.days||'').split(',').map(x=>x.trim()).filter(Boolean):[WDL[new Date().getDay()]];
+  ruleCad=r?.cadence||'Weekly';ruleDays=r?String(r.days||'').split(',').map(x=>x.trim()).filter(Boolean):[WDL[wall().getDay()]];
   $('#ruleHeading').textContent=r?'Edit recurring task':'New recurring task';$('#ruleDel').hidden=!r;paintRule();$('#ruleSheet').showModal();
 }
 function paintRule(){
@@ -570,6 +575,12 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme)
 function openSettings(){$('#setAcct').textContent=user?.email||'';$('#setSync').textContent=store.mode==='demo'?'Demo mode — data stays in this browser. Add your Firebase config to sync.':'Live sync with Firebase · works offline';applyTheme();$('#setSheet').showModal()}
 $('#settingsBtn').onclick=openSettings;$('#settingsBtn2').onclick=openSettings;
 $('#signOut').onclick=async()=>{$('#setSheet').close();await store.signOut();location.reload()};
+(function(){const sel=$('#tzSel');if(!sel)return;let zones=[];try{zones=Intl.supportedValuesOf('timeZone')}catch(e){}
+  if(!zones.length)zones=['Europe/Dublin','Europe/Berlin','America/Mexico_City','America/Cancun','America/Los_Angeles','America/New_York'];
+  const fmt=z=>{try{return new Date().toLocaleTimeString('en-GB',{timeZone:z,hour:'2-digit',minute:'2-digit'})}catch(e){return''}};
+  const paint=()=>{sel.replaceChildren(E('option',{value:''},'Automatic — '+devTZ().replace(/_/g,' ')+' ('+fmt(devTZ())+')'),...zones.map(z=>E('option',{value:z,...(z===APPTZ?{selected:true}:{})},z.replace(/_/g,' ')+' ('+fmt(z)+')')));if(!APPTZ)sel.value=''};
+  sel.addEventListener('focus',paint);paint();
+  sel.onchange=()=>{APPTZ=sel.value;try{APPTZ?localStorage.setItem('stacks-tz',APPTZ):localStorage.removeItem('stacks-tz')}catch(e){}UI.enter=true;schedule();runRecurring();toast('Time zone: '+curTZ().replace(/_/g,' ')+' · '+fmt(curTZ()))}})();
 $('#exportBtn').onclick=async()=>{const data={v:1,exportedAt:Date.now(),lists:[...S.lists.values()],tasks:[...S.tasks.values()],activity:[...S.activity.values()],rules:[...S.rules.values()]};try{await navigator.clipboard.writeText(JSON.stringify(data));toast('Copied '+data.tasks.length+' tasks as JSON')}catch(e){toast('Could not copy')}};
 
 /* ───────── money back (chargebacks & refunds) ───────── */
@@ -577,7 +588,7 @@ const CST=['Open','Waiting','Recovered','Lost'];
 const liveClaims=()=>[...S.claims.values()].filter(c=>c.status==='Open'||c.status==='Waiting');
 const eur=n=>new Intl.NumberFormat('en-IE',{style:'currency',currency:'EUR',maximumFractionDigits:2}).format(+n||0);
 const cTs=c=>c.lastTs||c.updated||0;
-const cDays=c=>{const a=new Date(cTs(c));a.setHours(0,0,0,0);const n=new Date();n.setHours(0,0,0,0);return Math.round((n-a)/864e5)};
+const cDays=c=>-(daysUntil(localDate(new Date(cTs(c))))||0);
 let claimId='',claimSt='Open';
 function viewMoney(){
   const all=[...S.claims.values()],live=liveClaims(),f=UI.cfilter||'Active',sb=UI.csort||'oldest';
